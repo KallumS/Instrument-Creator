@@ -27,6 +27,10 @@
         <changelog><![CDATA[First release through ReaPack. Build instruments that don't exist from parts - energy source, exciter, vibrating element, coupler, resonator, radiator - and the materials they are made of, and play them from a MIDI keyboard.]]></changelog>
         <source main="main">https://raw.githubusercontent.com/KallumS/Instrument-Creator/17cace48bd243bef3162a2a1d7b177f71e4e882f/Instrument-Creator.jsfx</source>
       </version>
+      <version name="1.1" author="kallums" time="2026-12-22T19:47:48Z">
+        <changelog><![CDATA[Themes: Options → Theme shows the window in any of Kalibre's eleven colour themes. What a click changes now fades (Fades in the same menu turns them off). No line under a chosen button: its colour says it's chosen.]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/KallumS/Instrument-Creator/dfe29528975194830e0c5b5973d19efa1fd6b94d/Instrument-Creator.jsfx</source>
+      </version>
       <metadata>
         <description><![CDATA[{\pard Instrument Creator\par
 Build instruments that don't exist, from parts, and play them from a MIDI keyboard: a glass trumpet, a violin made of ice, a marimba of marble bars.\par
