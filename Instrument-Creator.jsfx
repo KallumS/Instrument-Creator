@@ -1154,7 +1154,6 @@ function update_globals()
   mallet_c = 1 - exp(-2*$pi*900/srate);
   setup_coupler(); setup_body(); setup_radiator();
   master_trim = 10^((PART_TRIM[rs] + PART_TRIM[5 + cp] + PART_TRIM[9 + rd])/20);
-  globals_ok = 1;
 );
 
 dc_r = 1 - 2*$pi*10/srate;
@@ -1206,7 +1205,7 @@ dt = 1/srate;
 lvl_decay = exp(-1/(0.05*srate));
 CRK_RATE = 900/srate;
 vis_dec = exp(-1/(0.3*srate)); vis_lvl = 0;
-lim_att = 1 - exp(-1/(0.0005*srate)); lim_rel = exp(-1/(0.15*srate)); lim_env = 0;
+lim_rel = exp(-1/(0.15*srate)); lim_env = 0;
 expr = 1; cc11 = 1; cc2 = 1; breath_seen = 0; at_press = 0; mw = 0; bend = 0; mod_st = 0;
 sustain = 0; soft_ped = 0; last_pitch = 0; stack_n = 0; age_ctr = 0; t_now = 0; ctl_ctr = 0;
 lfo_ph = 0; trem = 1;
@@ -2107,9 +2106,6 @@ function kt_turn() local(r, g, b, chroma, gr, gg, gb, want, ah, as, hr, hg, hb, 
 
 function kt_set(r, g, b, a) ( gfx_set(r, g, b, a); kt_turn(); );
 
-// What gfx_clear wants, of the colour set now.
-function kt_clear() ( gfx_clear = floor(gfx_r * 255 + 0.5) + floor(gfx_g * 255 + 0.5) * 256 + floor(gfx_b * 255 + 0.5) * 65536; );
-
 KT_WAS = 126; KT_SHOWN = 127; // images
 function kt_copy(from, to) local(x, y, a, d, m)
 (
@@ -2340,7 +2336,7 @@ gw = gfx_w; gh = gfx_h;
 // ---- colours (0xRRGGBB). Every word is at least 7:1 on what it sits on
 // (ADR 0023); tools/hig_check.py measures each one on the real pixels.
 C_WIN = 0x1B1C20; C_TILE = 0x25262D; C_TILE_HOV = 0x30333D; C_PREV = 0x212228; C_SUNK = 0x17181C;
-C_BTN = 0x2E303B; C_BTN_HOV = 0x404552; C_ON = 0x2B4C80; C_EDGE = 0x6D7581; C_SEG = 0x1C1D21; C_MAT_HOV = 0x3D424F;
+C_BTN = 0x2E303B; C_BTN_HOV = 0x404552; C_ON = 0x2B4C80; C_EDGE = 0x6D7581; C_SEG = 0x1C1D21;
 C_POP = 0x30323C;    // the picker: a raised surface, lighter than the window (ADR 0024)
 C_CTX = 0x5C626E;    // the rest of the instrument behind a part in the picker
 T_MAIN = 0xF2F2F7;   // names, values, button labels: 11:1 or more
@@ -2417,7 +2413,7 @@ hig_audit ? HIG_TXT[0] = 0;
 // click anywhere else only closes it (ADR 0024). inbox() and focusable()
 // below ignore everything else while ui_block is set.
 ui_block = pop_c >= 0;
-pclick = clicked; pwheel = wheel;
+pclick = clicked;
 // A preset or Surprise Me replaces the whole instrument. The frame that asks
 // for it adds a REAPER undo point (sliderchange(-1) from @gfx); this one makes
 // the change and adds another, so Edit -> Undo puts back the instrument as it
