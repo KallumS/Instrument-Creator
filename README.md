@@ -129,6 +129,13 @@ looking at.
   than 100%), and the Options menu says what size it is shown at. Make the
   window bigger by dragging its corner and the size you chose comes back.
 
+- **Options → Theme**: the window in any of Kalibre's eleven colour themes:
+  Midnight Yellow (as it always was), Violet Lime, Crimson Night, Obsidian,
+  Porcelain (the light one), Cobalt Flare, Emerald Glow, Ember Gold,
+  Frostbite, Copper Tide and Plum Gold.
+- What a click changes in the window passes from how it was to how it is,
+  instead of jumping. **Fades** in the same menu turns them off.
+
 ### Using it from the keyboard
 
 Click the window first, so it has the keyboard.

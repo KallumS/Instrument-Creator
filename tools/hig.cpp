@@ -87,6 +87,7 @@ int main(int argc,char**argv){
       printf("focused %g\n", *var("focus_id"));
     }
     else if(k=="audit"){
+      *var("kt_fade")=0;   // the window itself, not the one before it still going
       *var("hig_audit")=1; *var("hig_notext")=1; frame(); *var("hig_audit")=0; *var("hig_notext")=0;
       double base=*var("HIG_TXT"); int n=(int)ysfx_read_vmem_single(fx,(uint32_t)base);
       for(int j=0;j<n;j++){
