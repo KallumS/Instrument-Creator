@@ -451,7 +451,7 @@ python3 tools/hig_check.py               # the window against Apple's guidelines
 python3 tools/spectrograms.py out.png    # spectrograms of every preset
 ```
 
-The plugins are built by `plugin/build.sh` (on a Mac for the real thing; it
+On the `plugin` branch, the plugins are built by `plugin/build.sh` (on a Mac for the real thing; it
 also compiles on Linux as a check) and by `.github/workflows/plugin.yml` on
 every push, which also runs pluginval and clap-validator on them. Pushing a
 tag such as `v1.0` publishes the zip as a release.
