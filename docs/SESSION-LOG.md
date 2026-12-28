@@ -679,6 +679,19 @@ found: wrap, don't rewrite (ADR 0025).
 - Not yet seen in a DAW: playing it, the window inside a host, automation
   recorded from the window, a Retina screen.
 
+## 26. Kalibre's twenty themes (28 December 2026)
+
+Versions 1.2 and 1.3. Kalibre's themes brought up to date, at the musician's wish:
+ten new ones and the earlier ones further apart in colour, then Porcelain taken
+out, which leaves twenty. Silver Lagoon has Porcelain's place, so every other
+theme kept its own place, and is still the one shown where it was chosen.
+The theme's record says how (0026).
+
+The pages were brought up to date the same day: the version, the branches
+merged since, and the number of themes.
+
+Not tried in REAPER itself yet.
+
 ## Where things stand
 
 Sound (unchanged since session 1):
