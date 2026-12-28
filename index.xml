@@ -35,6 +35,10 @@
         <changelog><![CDATA[Twenty-one themes to choose from: ten new, and the earlier ones further apart, each with its own colour of button. Every word still reads clearly in all of them.]]></changelog>
         <source main="main">https://raw.githubusercontent.com/KallumS/Instrument-Creator/0b7a315c6f2466b2fea078ef823132ca474ec50a/Instrument-Creator.jsfx</source>
       </version>
+      <version name="1.3" author="kallums" time="2026-12-28T19:32:27Z">
+        <changelog><![CDATA[Twenty themes to choose from now: Porcelain is gone. Whichever other theme you use stays as it is.]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/KallumS/Instrument-Creator/7b9d14c4eec1a121ab525fbef919282549c724ca/Instrument-Creator.jsfx</source>
+      </version>
       <metadata>
         <description><![CDATA[{\pard Instrument Creator\par
 Build instruments that don't exist, from parts, and play them from a MIDI keyboard: a glass trumpet, a violin made of ice, a marimba of marble bars.\par
