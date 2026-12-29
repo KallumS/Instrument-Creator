@@ -679,6 +679,42 @@ found: wrap, don't rewrite (ADR 0025).
 - Not yet seen in a DAW: playing it, the window inside a host, automation
   recorded from the window, a Retina screen.
 
+## 26. Kalibre's twenty themes (28 December 2026)
+
+Versions 1.2 and 1.3. Kalibre's themes brought up to date, at the musician's wish:
+ten new ones and the earlier ones further apart in colour, then Porcelain taken
+out, which leaves twenty. Silver Lagoon has Porcelain's place, so every other
+theme kept its own place, and is still the one shown where it was chosen.
+The theme's record says how (0026).
+
+The pages were brought up to date the same day: the version, the branches
+merged since, and the number of themes.
+
+Not tried in REAPER itself yet.
+
+## 27. An outside review: Poly played one note (29 December 2026)
+
+`find_voice` scored a free voice `-10^20`, which EEL2 reads as `(-10)^20`: a
+free voice looked worst, so every note took the voice already sounding. No
+test counted notes. Fixed with brackets, and with it:
+
+- changing Play Mode releases every note (seven voices would have stuck);
+- Play C4 and a key on C4 no longer end each other's note (`V_AUD`);
+- Mono's return to a held note keeps that note's age detune, and the next
+  glide starts from it (`last_pitch`);
+- `analyse.render` raises `RenderError` where it used to return silence, so
+  `check.py` counts failed renders, and silence, as failures. It runs in
+  parallel: 1542 cases in 1 min 36 s on an M1, 0 failures.
+
+`tools/play_check.py` (27 checks) fails 17 on the old code. Six single-note
+renders are sample-identical to before, so the trims stand. What chords
+change: eight notes are a median 14.8 LU louder than one, and reach the
+limiter in 103 of the 216 combinations at velocity 100 (four notes: 32).
+CPU for real chords is in PARTS-AND-MATERIALS. Not heard in REAPER yet.
+`plugin`, `ableton` and Kalibre's copy had the same bug and get the fix in
+pull requests of their own. On `ableton` it needed two things more: Play C4's
+mark in `ableton/actions.js`, and room for eight voices (`memory`).
+
 ## Where things stand
 
 Sound (unchanged since session 1):

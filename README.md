@@ -25,6 +25,14 @@ No compiling, no installer.
 
 ## Installing in REAPER
 
+**With ReaPack** (easiest, and it keeps it up to date): Extensions ->
+ReaPack -> Import repositories, paste
+`https://raw.githubusercontent.com/KallumS/Instrument-Creator/main/index.xml`,
+then Browse packages, find Instrument Creator and Install. That link only works
+once this has been merged into the main branch.
+
+**By hand:**
+
 1. Download this repository: on its GitHub page click the green **Code**
    button, then **Download ZIP**, and unzip it.
 2. In REAPER choose **Options → Show REAPER resource path in explorer/finder**.
@@ -121,6 +129,16 @@ looking at.
   for it, everything is drawn as large as the window allows (never smaller
   than 100%), and the Options menu says what size it is shown at. Make the
   window bigger by dragging its corner and the size you chose comes back.
+
+- **Options → Theme**: the window in any of Kalibre's twenty colour themes:
+  Midnight Yellow (as it always was), Violet Lime, Crimson Night, Obsidian,
+  Silver Lagoon, Cobalt Flare, Emerald Glow, Ember Gold, Frostbite, Copper
+  Tide, Plum Gold, Pebble Lemon, Graphite Tangerine, Gunmetal Blue, Slate
+  Mint, Ink Azure, Chalk Apricot, Concrete Green, Steel Turquoise and Linen
+  Meadow. Silver Lagoon, Pebble Lemon, Chalk Apricot, Concrete Green and Linen
+  Meadow are the light ones.
+- What a click changes in the window passes from how it was to how it is,
+  instead of jumping. **Fades** in the same menu turns them off.
 
 ### Using it from the keyboard
 
@@ -424,7 +442,8 @@ EEL2 engine as REAPER, including the graphics:
 tools/build_host.sh                      # builds tools/build/render, shot, inspect, click, hig (~1 min)
 python3 tools/sweep.py 60                # every energy x exciter x element: level, pitch
 python3 tools/range.py 1=0 2=0 3=5       # one combination across the keyboard
-python3 tools/check.py                   # stability sweep, must report 0 failures (~40 min)
+python3 tools/check.py                   # stability sweep, must report 0 failures (~2 min on 8 cores)
+python3 tools/play_check.py              # chords, pedal, Mono, Play C4: must pass (seconds)
 python3 tools/trims.py                   # loudness trims after a sound change
 python3 tools/shot.py out.png            # screenshot of the window
 python3 tools/render_parts.py            # the 3D renders (set aside, ADR 0024; ~40 min)
@@ -434,7 +453,7 @@ python3 tools/hig_check.py               # the window against Apple's guidelines
 python3 tools/spectrograms.py out.png    # spectrograms of every preset
 ```
 
-The plugins are built by `plugin/build.sh` (on a Mac for the real thing; it
+On the `plugin` branch, the plugins are built by `plugin/build.sh` (on a Mac for the real thing; it
 also compiles on Linux as a check) and by `.github/workflows/plugin.yml` on
 every push, which also runs pluginval and clap-validator on them. Pushing a
 tag such as `v1.0` publishes the zip as a release.
