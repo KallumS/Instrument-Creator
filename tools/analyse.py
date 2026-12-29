@@ -23,8 +23,13 @@ COUPLER = ["Bridge", "Soundpost", "Mouthpiece", "Windway"]
 RADIATOR = ["Bell", "Soundboard", "Drumhead", "Cone"]
 
 
+class RenderError(RuntimeError):
+    """The instrument could not be rendered: no measurement of it means anything."""
+
+
 def render(sliders, events, secs, sr=48000):
-    """sliders: {index: value} (1-based); events: [(t, status, d1, d2)]."""
+    """sliders: {index: value} (1-based); events: [(t, status, d1, d2)].
+    Raises RenderError if there is no sound to measure; never returns made-up silence."""
     with tempfile.TemporaryDirectory() as tmp:
         ev = os.path.join(tmp, "ev.txt")
         with open(ev, "w") as f:
@@ -32,12 +37,19 @@ def render(sliders, events, secs, sr=48000):
                 f.write("%f %d %d %d\n" % e)
         out = os.path.join(tmp, "out.f32")
         args = [RENDER, PLUGIN, out, str(sr), str(secs), ev] + [f"{k}={v}" for k, v in sliders.items()]
-        r = subprocess.run(args, capture_output=True, text=True, timeout=600)
+        try:
+            r = subprocess.run(args, capture_output=True, text=True, timeout=600)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise RenderError(f"{RENDER}: {e}") from e
+        # 5 means it rendered, with samples that are not finite: the caller looks at those
+        if r.returncode not in (0, 5):
+            raise RenderError(f"{RENDER} stopped with code {r.returncode}: {r.stderr.strip()}")
         line = r.stderr.strip().splitlines()[-1] if r.stderr.strip() else ""
         cpu = float(line.split("(")[1].split("%")[0]) if "realtime CPU" in line else float("nan")
-        y = np.fromfile(out, dtype=np.float32).reshape(-1, 2) if os.path.exists(out) else np.zeros((1, 2))
-        if r.returncode not in (0, 5):
-            print(r.stderr)
+        y = np.fromfile(out, dtype=np.float32) if os.path.exists(out) else np.zeros(0)
+        if len(y) != 2 * int(secs * sr):
+            raise RenderError(f"{len(y)} samples rendered, {2 * int(secs * sr)} expected")
+        y = y.reshape(-1, 2)
         return y, cpu
 
 

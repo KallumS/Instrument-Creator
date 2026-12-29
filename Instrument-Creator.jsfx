@@ -85,6 +85,7 @@ V_BETA = 71; V_TLO = 72; V_THI = 73; V_FB = 74; V_TPA = 75; V_TPB = 76;
 V_DRV = 77; V_LBASE = 78; V_INDC = 79; V_NS = 80; V_NS2 = 81;
 V_PLKN = 82; V_RES_K = 83; V_WOB = 84; V_DIP = 85; V_OUTP = 86;
 V_SUSDRV = 87; V_EG = 88; V_CHOP = 89; V_LIPY = 90; V_LIPV = 91; V_LIPIM = 92; V_FK = 93; V_BANDED = 94; V_NB = 95; V_DRVN = 96; V_LIPR = 97; V_RATS = 98; V_RATX = 99; V_CRKS = 100; V_CRKX = 101;
+V_AUD = 102;          // 1: started by Play C4, not by a key
 BAND_STRIDE = 20;
 
 // ---------------------------------------------------------------------------
@@ -678,6 +679,10 @@ function voice_control(v) local(f, w, ph, dd, db, ratio, m, th, r, wob)
 // ---------------------------------------------------------------------------
 // Voices
 // ---------------------------------------------------------------------------
+// a note's own tuning offset in cents: the tuning, the valves, the damping and age
+function note_cents(note)
+( tuning_cents(note) + (fc_type == 2 ? valve_cents(note) : 0) + (dm_type == 4 ? -15 : 0) + age_detune(note); );
+
 function start_pulse(v, amp) local(dur, hard)
 (
   hard = max(0.05, mat(elm, M_HARD));
@@ -700,7 +705,7 @@ function voice_start(v, note, vel) local(vi, vn, f0, rlo, rhi, tl, gr, rm, lg2, 
   vn = max(0.05, vel/127);
   v[V_VEL] = vn;
   v[V_LEVEL] = max(0.02, force*vn^ep_vexp)*(soft_ped ? 0.6 : 1);
-  v[V_DETC] = tuning_cents(note) + (fc_type == 2 ? valve_cents(note) : 0) + (dm_type == 4 ? -15 : 0) + age_detune(note);
+  v[V_DETC] = note_cents(note);
   v[V_PTGT] = note;
   v[V_PITCH] = (fc_type == 3 && last_pitch > 0) ? last_pitch : note;
   tm_type == 3 ? v[V_SETL] = -30;
@@ -763,26 +768,29 @@ function find_voice() local(i, v, best, bv, sc)
   best = -1; bv = 10^30; i = 0;
   loop(VOICES_MAX,
     v = VOICE_BASE + i*VOICE_STRIDE;
-    // free first, then the quietest released voice, then the oldest
-    sc = !v[V_ON] ? -10^20 : (v[V_REL] >= 0 ? -10^10 + v[V_LVLF]*10^9 : v[V_AGE]);
+    // free first, then the quietest released voice, then the oldest.
+    // EEL2 reads -10^20 as (-10)^20, a positive number: keep the brackets
+    sc = !v[V_ON] ? -(10^20) : (v[V_REL] >= 0 ? -(10^10) + v[V_LVLF]*10^9 : v[V_AGE]);
     sc < bv ? ( bv = sc; best = v; );
     i += 1;
   );
   best;
 );
 
-function note_on(note, vel) local(v, lg)
+// aud: 1 for Play C4, 0 for a key. The two never release each other's notes;
+// the held-note stack keeps them apart as note + 256*aud.
+function note_on(note, vel, aud) local(v, lg)
 (
   mono ? (
     v = VOICE_BASE;
     lg = v[V_ON] && v[V_GATE] && fc_type != 4;
-    NOTE_STACK[stack_n] = note; stack_n = min(stack_n + 1, 60);
+    NOTE_STACK[stack_n] = note + 256*aud; stack_n = min(stack_n + 1, 60);
     lg ? (
       // legato: the frequency control decides how the pitch changes
       v[V_PTGT] = note; last_pitch = note;
       v[V_NOTE] = note;
       fc_type != 3 ? v[V_PITCH] = note;
-      v[V_DETC] = tuning_cents(note) + (fc_type == 2 ? valve_cents(note) : 0) + (dm_type == 4 ? -15 : 0) + age_detune(note);
+      v[V_DETC] = note_cents(note);
       fc_type == 1 ? v[V_DIP] = 0.012*srate;          // tone holes: a quick blip
       fc_type == 2 ? v[V_DIP] = 0.028*srate;          // valves: a deeper, longer one
       (fc_type == 0 && !ex_cont) ? start_pulse(v, 0.35*v[V_LEVEL]);   // fret: hammer-on
@@ -791,21 +799,23 @@ function note_on(note, vel) local(v, lg)
     v = find_voice();
     voice_start(v, note, vel);
   );
+  v[V_AUD] = aud;
 );
 
-function note_off(note) local(i, v, k, j)
+function note_off(note, aud) local(i, v, k, j)
 (
   mono ? (
     // remove from the held-note stack; fall back to the previous note
     j = 0; k = 0;
-    loop(stack_n, NOTE_STACK[k] != note ? ( NOTE_STACK[j] = NOTE_STACK[k]; j += 1; ); k += 1;);
+    loop(stack_n, NOTE_STACK[k] != note + 256*aud ? ( NOTE_STACK[j] = NOTE_STACK[k]; j += 1; ); k += 1;);
     stack_n = j;
     v = VOICE_BASE;
-    (v[V_ON] && v[V_NOTE] == note) ? (
+    (v[V_ON] && v[V_GATE] && v[V_NOTE] == note && v[V_AUD] == aud) ? (
       (stack_n > 0 && fc_type != 4) ? (
         k = NOTE_STACK[stack_n - 1];
+        v[V_AUD] = k >= 256; k &= 255; last_pitch = k;
         v[V_PTGT] = k; v[V_NOTE] = k; fc_type != 3 ? v[V_PITCH] = k;
-        v[V_DETC] = tuning_cents(k) + (fc_type == 2 ? valve_cents(k) : 0) + (dm_type == 4 ? -15 : 0);
+        v[V_DETC] = note_cents(k);
         fc_type == 1 ? v[V_DIP] = 0.012*srate; fc_type == 2 ? v[V_DIP] = 0.028*srate;
       ) : (
         v[V_GATE] = 0;
@@ -816,7 +826,7 @@ function note_off(note) local(i, v, k, j)
     i = 0;
     loop(VOICES_MAX,
       v = VOICE_BASE + i*VOICE_STRIDE;
-      (v[V_ON] && v[V_GATE] && v[V_NOTE] == note) ? (
+      (v[V_ON] && v[V_GATE] && v[V_NOTE] == note && v[V_AUD] == aud) ? (
         v[V_GATE] = 0;
         sustain ? v[V_HELD] = 1 : voice_release(v);
       );
@@ -827,6 +837,19 @@ function note_off(note) local(i, v, k, j)
 
 function all_off() local(i, v)
 ( i = 0; loop(VOICES_MAX, v = VOICE_BASE + i*VOICE_STRIDE; v[V_ON] = 0; i += 1;); stack_n = 0; );
+
+// Poly and Mono follow their notes differently, so a change of Play Mode lets
+// go of every note: one mode's key-up would never find the other's voices
+function release_all() local(i, v)
+(
+  i = 0;
+  loop(VOICES_MAX,
+    v = VOICE_BASE + i*VOICE_STRIDE;
+    (v[V_ON] && (v[V_GATE] || v[V_HELD])) ? ( v[V_GATE] = 0; v[V_HELD] = 0; voice_release(v); );
+    i += 1;
+  );
+  stack_n = 0;
+);
 
 function pedal_up() local(i, v)
 (
@@ -1154,6 +1177,7 @@ function update_globals()
   setup_coupler(); setup_body(); setup_radiator();
   master_trim = 10^((PART_TRIM[rs] + PART_TRIM[5 + cp] + PART_TRIM[9 + rd])/20);
   globals_ok = 1;
+  mono != mono_was ? ( release_all(); mono_was = mono; );
 );
 
 dc_r = 1 - 2*$pi*10/srate;
@@ -1999,14 +2023,14 @@ nq = 0;
 while (midirecv(mofs, m1, m2, m3)) (
   nq < MIDIQ_MAX ? ( MIDIQ[nq*4] = mofs; MIDIQ[nq*4+1] = m1; MIDIQ[nq*4+2] = m2; MIDIQ[nq*4+3] = m3; nq += 1; );
 );
-// audition request from the GUI
+// audition request from the GUI; 0x100 marks its notes as Play C4's own
 aud_req ? (
-  nq < MIDIQ_MAX ? ( MIDIQ[nq*4] = 0; MIDIQ[nq*4+1] = 0x90; MIDIQ[nq*4+2] = aud_note; MIDIQ[nq*4+3] = 100; nq += 1; );
+  nq < MIDIQ_MAX ? ( MIDIQ[nq*4] = 0; MIDIQ[nq*4+1] = 0x190; MIDIQ[nq*4+2] = aud_note; MIDIQ[nq*4+3] = 100; nq += 1; );
   aud_req = 0; aud_left = 1.2*srate; aud_on = 1;
 );
 aud_on ? (
   aud_left -= samplesblock;
-  aud_left <= 0 ? ( nq < MIDIQ_MAX ? ( MIDIQ[nq*4] = 0; MIDIQ[nq*4+1] = 0x80; MIDIQ[nq*4+2] = aud_note; MIDIQ[nq*4+3] = 0; nq += 1; ); aud_on = 0; );
+  aud_left <= 0 ? ( nq < MIDIQ_MAX ? ( MIDIQ[nq*4] = 0; MIDIQ[nq*4+1] = 0x180; MIDIQ[nq*4+2] = aud_note; MIDIQ[nq*4+3] = 0; nq += 1; ); aud_on = 0; );
 );
 gui_dirty ? ( update_globals(); gui_dirty = 0; );
 qi = 0; spos = 0;
@@ -2014,9 +2038,9 @@ expr = cc11*(breath_seen ? cc2 : 1);
 
 @sample
 while (qi < nq && MIDIQ[qi*4] <= spos) (
-  st = MIDIQ[qi*4+1] & 0xF0; d1 = MIDIQ[qi*4+2]; d2 = MIDIQ[qi*4+3];
-  st == 0x90 && d2 > 0 ? note_on(d1, d2) :
-  (st == 0x80 || (st == 0x90 && d2 == 0)) ? note_off(d1) :
+  aud = (MIDIQ[qi*4+1] & 0x100) > 0; st = MIDIQ[qi*4+1] & 0xF0; d1 = MIDIQ[qi*4+2]; d2 = MIDIQ[qi*4+3];
+  st == 0x90 && d2 > 0 ? note_on(d1, d2, aud) :
+  (st == 0x80 || (st == 0x90 && d2 == 0)) ? note_off(d1, aud) :
   st == 0xE0 ? bend = ((d2*128 + d1) - 8192)/8192 :
   st == 0xD0 ? at_press = d1/127 :
   st == 0xB0 ? (
