@@ -692,6 +692,27 @@ merged since, and the number of themes.
 
 Not tried in REAPER itself yet.
 
+## 27. An outside review: Poly played one note (29 December 2026)
+
+`find_voice` scored a free voice `-10^20`, which EEL2 reads as `(-10)^20`: a
+free voice looked worst, so every note took the voice already sounding. No
+test counted notes. Fixed with brackets, and with it:
+
+- changing Play Mode releases every note (seven voices would have stuck);
+- Play C4 and a key on C4 no longer end each other's note (`V_AUD`);
+- Mono's return to a held note keeps that note's age detune, and the next
+  glide starts from it (`last_pitch`);
+- `analyse.render` raises `RenderError` where it used to return silence, so
+  `check.py` counts failed renders, and silence, as failures. It runs in
+  parallel: 1542 cases in 1 min 36 s on an M1, 0 failures.
+
+`tools/play_check.py` (27 checks) fails 17 on the old code. Six single-note
+renders are sample-identical to before, so the trims stand. What chords
+change: eight notes are a median 14.8 LU louder than one, and reach the
+limiter in 103 of the 216 combinations at velocity 100 (four notes: 32).
+CPU for real chords is in PARTS-AND-MATERIALS. Not heard in REAPER yet, and
+not carried to `plugin`, `ableton` or Kalibre's copy, which have the same bug.
+
 ## Where things stand
 
 Sound (unchanged since session 1):
