@@ -715,6 +715,13 @@ CPU for real chords is in PARTS-AND-MATERIALS. Not heard in REAPER yet.
 pull requests of their own. On `ableton` it needed two things more: Play C4's
 mark in `ableton/actions.js`, and room for eight voices (`memory`).
 
+## 28. The plugin builds on GitHub again (29 December 2026)
+
+GitHub no longer offers `macos-14`, so every run was cancelled within seconds
+(seen from 1 November). The workflow asks for `macos-26`, which Kalibre's
+builds use. The plugins still run on macOS 11 and later: that is
+`CMAKE_OSX_DEPLOYMENT_TARGET`, not the Mac they are built on.
+
 ## Where things stand
 
 Sound (unchanged since session 1):
