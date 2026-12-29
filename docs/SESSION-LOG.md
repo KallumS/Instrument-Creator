@@ -710,8 +710,10 @@ test counted notes. Fixed with brackets, and with it:
 renders are sample-identical to before, so the trims stand. What chords
 change: eight notes are a median 14.8 LU louder than one, and reach the
 limiter in 103 of the 216 combinations at velocity 100 (four notes: 32).
-CPU for real chords is in PARTS-AND-MATERIALS. Not heard in REAPER yet, and
-not carried to `plugin`, `ableton` or Kalibre's copy, which have the same bug.
+CPU for real chords is in PARTS-AND-MATERIALS. Not heard in REAPER yet.
+`plugin`, `ableton` and Kalibre's copy had the same bug and get the fix in
+pull requests of their own. On `ableton` it needed two things more: Play C4's
+mark in `ableton/actions.js`, and room for eight voices (`memory`).
 
 ## Where things stand
 
