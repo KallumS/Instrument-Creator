@@ -441,7 +441,8 @@ EEL2 engine as REAPER, including the graphics:
 tools/build_host.sh                      # builds tools/build/render, shot, inspect, click, hig (~1 min)
 python3 tools/sweep.py 60                # every energy x exciter x element: level, pitch
 python3 tools/range.py 1=0 2=0 3=5       # one combination across the keyboard
-python3 tools/check.py                   # stability sweep, must report 0 failures (~40 min)
+python3 tools/check.py                   # stability sweep, must report 0 failures (~2 min on 8 cores)
+python3 tools/play_check.py              # chords, pedal, Mono, Play C4: must pass (seconds)
 python3 tools/trims.py                   # loudness trims after a sound change
 python3 tools/shot.py out.png            # screenshot of the window
 python3 tools/render_parts.py            # the 3D renders (set aside, ADR 0024; ~40 min)

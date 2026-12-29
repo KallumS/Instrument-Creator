@@ -35,8 +35,11 @@ if old in s:
 PY
 cmake -S "$B/ysfx" -B "$B/ysfx/build" -DCMAKE_BUILD_TYPE=Release -DYSFX_PLUGIN=OFF -DYSFX_GFX=ON > "$B/cmake.log"
 cmake --build "$B/ysfx/build" -j"$(nproc 2>/dev/null || echo 2)" > "$B/build.log"
+# macOS draws text with its own frameworks; everywhere else it is freetype.
+if [ "$(uname)" = Darwin ]; then SYS="-framework Cocoa -framework Carbon -framework Metal"
+else SYS="$(pkg-config --libs freetype2 fontconfig 2>/dev/null || echo -lfreetype -lfontconfig)"; fi
 LIBS=$(find "$B/ysfx/build" -name "*.a" ! -name libysfx.a)
-for t in render shot inspect click hig; do
-  g++ -O2 -std=c++17 -I"$B/ysfx/include" "$HERE/$t.cpp" "$B/ysfx/build/libysfx.a" $LIBS $(pkg-config --libs freetype2 fontconfig 2>/dev/null || echo -lfreetype -lfontconfig) -lpthread -ldl -o "$B/$t"
+for t in render play shot inspect click hig; do
+  g++ -O2 -std=c++17 -I"$B/ysfx/include" "$HERE/$t.cpp" "$B/ysfx/build/libysfx.a" $LIBS $SYS -lpthread -ldl -o "$B/$t"
 done
-echo "built: $B/render $B/shot $B/inspect $B/click $B/hig"
+echo "built: $B/render $B/play $B/shot $B/inspect $B/click $B/hig"
