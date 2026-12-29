@@ -6,8 +6,8 @@ Drives the real @gfx through tools/build/hig (ysfx, no REAPER) and checks:
 words 7:1 on the pixels under them, in many states and sizes, the picker
 open included; controls 28 px tall and 12 apart; no name cut short; one scale
 for everything; Tab, Shift+Tab, Return, Space, the arrows, Delete and Esc,
-in the window and in the picker; a visible focus ring; a second cue besides
-colour on what is chosen; the controls at the top; Reduce Motion; the
+in the window and in the picker; a visible focus ring; no line under what is
+chosen (its fill says it); the controls at the top; Reduce Motion; the
 interface size and Reduce Motion saved with the project; the system font and
 nothing under 10 px; edges and the drawing's lines 3:1 (ADR 0023, ADR 0024).
 Prints one line per check and exits 1 if any fails.
@@ -331,7 +331,7 @@ edge2 = p2[y - 4:y - 2, x + w_ // 10:x + w_ - w_ // 10].reshape(-1, 3)
 check((edge1 == ring).all(axis=1).mean() > 0.95 and (edge2 == ring).all(axis=1).mean() < 0.05,
       "a near-white focus ring, two pixels, round the focused part; none without focus")
 
-# ---- 5. not colour alone: what is chosen also has a bar ------------------------------------------------------------------
+# ---- 5. what is chosen says so by its fill, with no line under it ------------------------------------------------------------------
 def bars(steps, fid, region):
     out = run(steps + ["focus", "set=hig_notext,1", "frame", "png=" + png1])
     f = [g for g in out["focus"] if g[0] == fid][0]
@@ -343,11 +343,11 @@ def bars(steps, fid, region):
 
 poly_left, poly_right = bars(["set=more_ctl,1", "frame"], 46, (0, 0.5)), bars(["set=more_ctl,1", "frame"], 46, (0.5, 1))
 mono_left, mono_right = bars(["set=more_ctl,1", "slider=19,1", "frame"], 46, (0, 0.5)), bars(["set=more_ctl,1", "slider=19,1", "frame"], 46, (0.5, 1))
-check(poly_left > 10 and poly_right == 0 and mono_right > 10 and mono_left == 0,
-      "Play Mode: the chosen half carries a bar as well as its colour", str((poly_left, poly_right, mono_left, mono_right)))
-check(bars(["frame"], 3, (0, 1)) == 0 and bars(["set=aud_req,1", "frame"], 3, (0, 1)) > 10, "Playing… carries a bar as well as its colour")
+check(not any((poly_left, poly_right, mono_left, mono_right)),
+      "Play Mode: no line under the chosen half", str((poly_left, poly_right, mono_left, mono_right)))
+check(bars(["frame"], 3, (0, 1)) == 0 and bars(["set=aud_req,1", "frame"], 3, (0, 1)) == 0, "Playing… has no line under it")
 used, unused = bars(["set=pop_c,2", "frame"], 75, (0, 1)), bars(["set=pop_c,2", "frame"], 72, (0, 1))
-check(used > 10 and unused == 0, "in the picker the option in use carries a bar under its name as well as its coloured edge", str((used, unused)))
+check(used == 0 and unused == 0, "in the picker the option in use has no line under its name: its coloured edge says it", str((used, unused)))
 
 # ---- 6. the controls at the top ------------------------------------------------------------------------------------------
 top = [f for f in base["focus"] if f[0] < 10 or f[0] >= 40]

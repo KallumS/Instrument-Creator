@@ -37,6 +37,7 @@ slider20:120<5,1000,1:log=150>-Glide Time (ms)
 slider21:0<-100,100,1>-Fine Tune (cents)
 slider22:0<-36,12,0.1>-Output (dB)
 slider23:0<0,100,1>-Age / Rust (%)
+slider24:0<0,19,1{Midnight Yellow,Violet Lime,Crimson Night,Obsidian,Silver Lagoon,Cobalt Flare,Emerald Glow,Ember Gold,Frostbite,Copper Tide,Plum Gold,Pebble Lemon,Graphite Tangerine,Gunmetal Blue,Slate Mint,Ink Azure,Chalk Apricot,Concrete Green,Steel Turquoise,Linen Meadow}>-Theme
 
 in_pin:none
 out_pin:Left output
@@ -85,6 +86,7 @@ V_BETA = 71; V_TLO = 72; V_THI = 73; V_FB = 74; V_TPA = 75; V_TPB = 76;
 V_DRV = 77; V_LBASE = 78; V_INDC = 79; V_NS = 80; V_NS2 = 81;
 V_PLKN = 82; V_RES_K = 83; V_WOB = 84; V_DIP = 85; V_OUTP = 86;
 V_SUSDRV = 87; V_EG = 88; V_CHOP = 89; V_LIPY = 90; V_LIPV = 91; V_LIPIM = 92; V_FK = 93; V_BANDED = 94; V_NB = 95; V_DRVN = 96; V_LIPR = 97; V_RATS = 98; V_RATX = 99; V_CRKS = 100; V_CRKX = 101;
+V_AUD = 102;          // 1: started by Play C4, not by a key
 BAND_STRIDE = 20;
 
 // ---------------------------------------------------------------------------
@@ -678,6 +680,10 @@ function voice_control(v) local(f, w, ph, dd, db, ratio, m, th, r, wob)
 // ---------------------------------------------------------------------------
 // Voices
 // ---------------------------------------------------------------------------
+// a note's own tuning offset in cents: the tuning, the valves, the damping and age
+function note_cents(note)
+( tuning_cents(note) + (fc_type == 2 ? valve_cents(note) : 0) + (dm_type == 4 ? -15 : 0) + age_detune(note); );
+
 function start_pulse(v, amp) local(dur, hard)
 (
   hard = max(0.05, mat(elm, M_HARD));
@@ -700,7 +706,7 @@ function voice_start(v, note, vel) local(vi, vn, f0, rlo, rhi, tl, gr, rm, lg2, 
   vn = max(0.05, vel/127);
   v[V_VEL] = vn;
   v[V_LEVEL] = max(0.02, force*vn^ep_vexp)*(soft_ped ? 0.6 : 1);
-  v[V_DETC] = tuning_cents(note) + (fc_type == 2 ? valve_cents(note) : 0) + (dm_type == 4 ? -15 : 0) + age_detune(note);
+  v[V_DETC] = note_cents(note);
   v[V_PTGT] = note;
   v[V_PITCH] = (fc_type == 3 && last_pitch > 0) ? last_pitch : note;
   tm_type == 3 ? v[V_SETL] = -30;
@@ -763,26 +769,29 @@ function find_voice() local(i, v, best, bv, sc)
   best = -1; bv = 10^30; i = 0;
   loop(VOICES_MAX,
     v = VOICE_BASE + i*VOICE_STRIDE;
-    // free first, then the quietest released voice, then the oldest
-    sc = !v[V_ON] ? -10^20 : (v[V_REL] >= 0 ? -10^10 + v[V_LVLF]*10^9 : v[V_AGE]);
+    // free first, then the quietest released voice, then the oldest.
+    // EEL2 reads -10^20 as (-10)^20, a positive number: keep the brackets
+    sc = !v[V_ON] ? -(10^20) : (v[V_REL] >= 0 ? -(10^10) + v[V_LVLF]*10^9 : v[V_AGE]);
     sc < bv ? ( bv = sc; best = v; );
     i += 1;
   );
   best;
 );
 
-function note_on(note, vel) local(v, lg)
+// aud: 1 for Play C4, 0 for a key. The two never release each other's notes;
+// the held-note stack keeps them apart as note + 256*aud.
+function note_on(note, vel, aud) local(v, lg)
 (
   mono ? (
     v = VOICE_BASE;
     lg = v[V_ON] && v[V_GATE] && fc_type != 4;
-    NOTE_STACK[stack_n] = note; stack_n = min(stack_n + 1, 60);
+    NOTE_STACK[stack_n] = note + 256*aud; stack_n = min(stack_n + 1, 60);
     lg ? (
       // legato: the frequency control decides how the pitch changes
       v[V_PTGT] = note; last_pitch = note;
       v[V_NOTE] = note;
       fc_type != 3 ? v[V_PITCH] = note;
-      v[V_DETC] = tuning_cents(note) + (fc_type == 2 ? valve_cents(note) : 0) + (dm_type == 4 ? -15 : 0) + age_detune(note);
+      v[V_DETC] = note_cents(note);
       fc_type == 1 ? v[V_DIP] = 0.012*srate;          // tone holes: a quick blip
       fc_type == 2 ? v[V_DIP] = 0.028*srate;          // valves: a deeper, longer one
       (fc_type == 0 && !ex_cont) ? start_pulse(v, 0.35*v[V_LEVEL]);   // fret: hammer-on
@@ -791,21 +800,23 @@ function note_on(note, vel) local(v, lg)
     v = find_voice();
     voice_start(v, note, vel);
   );
+  v[V_AUD] = aud;
 );
 
-function note_off(note) local(i, v, k, j)
+function note_off(note, aud) local(i, v, k, j)
 (
   mono ? (
     // remove from the held-note stack; fall back to the previous note
     j = 0; k = 0;
-    loop(stack_n, NOTE_STACK[k] != note ? ( NOTE_STACK[j] = NOTE_STACK[k]; j += 1; ); k += 1;);
+    loop(stack_n, NOTE_STACK[k] != note + 256*aud ? ( NOTE_STACK[j] = NOTE_STACK[k]; j += 1; ); k += 1;);
     stack_n = j;
     v = VOICE_BASE;
-    (v[V_ON] && v[V_NOTE] == note) ? (
+    (v[V_ON] && v[V_GATE] && v[V_NOTE] == note && v[V_AUD] == aud) ? (
       (stack_n > 0 && fc_type != 4) ? (
         k = NOTE_STACK[stack_n - 1];
+        v[V_AUD] = k >= 256; k &= 255; last_pitch = k;
         v[V_PTGT] = k; v[V_NOTE] = k; fc_type != 3 ? v[V_PITCH] = k;
-        v[V_DETC] = tuning_cents(k) + (fc_type == 2 ? valve_cents(k) : 0) + (dm_type == 4 ? -15 : 0);
+        v[V_DETC] = note_cents(k);
         fc_type == 1 ? v[V_DIP] = 0.012*srate; fc_type == 2 ? v[V_DIP] = 0.028*srate;
       ) : (
         v[V_GATE] = 0;
@@ -816,7 +827,7 @@ function note_off(note) local(i, v, k, j)
     i = 0;
     loop(VOICES_MAX,
       v = VOICE_BASE + i*VOICE_STRIDE;
-      (v[V_ON] && v[V_GATE] && v[V_NOTE] == note) ? (
+      (v[V_ON] && v[V_GATE] && v[V_NOTE] == note && v[V_AUD] == aud) ? (
         v[V_GATE] = 0;
         sustain ? v[V_HELD] = 1 : voice_release(v);
       );
@@ -827,6 +838,19 @@ function note_off(note) local(i, v, k, j)
 
 function all_off() local(i, v)
 ( i = 0; loop(VOICES_MAX, v = VOICE_BASE + i*VOICE_STRIDE; v[V_ON] = 0; i += 1;); stack_n = 0; );
+
+// Poly and Mono follow their notes differently, so a change of Play Mode lets
+// go of every note: one mode's key-up would never find the other's voices
+function release_all() local(i, v)
+(
+  i = 0;
+  loop(VOICES_MAX,
+    v = VOICE_BASE + i*VOICE_STRIDE;
+    (v[V_ON] && (v[V_GATE] || v[V_HELD])) ? ( v[V_GATE] = 0; v[V_HELD] = 0; voice_release(v); );
+    i += 1;
+  );
+  stack_n = 0;
+);
 
 function pedal_up() local(i, v)
 (
@@ -1153,7 +1177,7 @@ function update_globals()
   mallet_c = 1 - exp(-2*$pi*900/srate);
   setup_coupler(); setup_body(); setup_radiator();
   master_trim = 10^((PART_TRIM[rs] + PART_TRIM[5 + cp] + PART_TRIM[9 + rd])/20);
-  globals_ok = 1;
+  mono != mono_was ? ( release_all(); mono_was = mono; );
 );
 
 dc_r = 1 - 2*$pi*10/srate;
@@ -1205,7 +1229,7 @@ dt = 1/srate;
 lvl_decay = exp(-1/(0.05*srate));
 CRK_RATE = 900/srate;
 vis_dec = exp(-1/(0.3*srate)); vis_lvl = 0;
-lim_att = 1 - exp(-1/(0.0005*srate)); lim_rel = exp(-1/(0.15*srate)); lim_env = 0;
+lim_rel = exp(-1/(0.15*srate)); lim_env = 0;
 expr = 1; cc11 = 1; cc2 = 1; breath_seen = 0; at_press = 0; mw = 0; bend = 0; mod_st = 0;
 sustain = 0; soft_ped = 0; last_pitch = 0; stack_n = 0; age_ctr = 0; t_now = 0; ctl_ctr = 0;
 lfo_ph = 0; trem = 1;
@@ -1990,6 +2014,244 @@ function randomise() local(c)
 );
 cur_preset = 0; last_cat = 2; aud_note = 60; wrap_ymax = 1000000; drag_k = -1; pop_c = -1; wf_optc = -1;
 
+// ==== The look: themes and fades. The same in every device of the family. ====
+//
+// Themes are Kalibre's. The window is drawn in the first one's colours, and
+// kt_turn(), after a colour is set, turns it to the chosen theme's: a grey to
+// the theme's grey of the same step, the yellow to the theme's accent, any other
+// colour its own hue at the theme's brightness. In the first it does nothing.
+// A click's change fades in over a sixth of a second (kt_begin, kt_end): what
+// was shown is laid over what is, less of it each frame. A drag is never faded.
+// kt_host is 1 in a host that does both itself (Kalibre).
+KT_THEMES = 20;
+
+function kt_pick(n)
+(
+  n == 1 ? ( // Violet Lime
+    kt_a = 0x9BFF5A; kt_1 = 0x140A1C; kt_2 = 0x1F102B; kt_3 = 0x241332; kt_4 = 0x2B163C; kt_5 = 0x452A5B;
+    kt_6 = 0x7B5C93; kt_7 = 0x9680A8; kt_8 = 0xBBB4C0; kt_9 = 0xE1DEE3; kt_10 = 0xF4F2F5;
+  )
+  : n == 2 ? ( // Crimson Night
+    kt_a = 0xFF7E6E; kt_1 = 0x1D090B; kt_2 = 0x2D0D10; kt_3 = 0x351013; kt_4 = 0x3F1317; kt_5 = 0x5F262B;
+    kt_6 = 0x98575D; kt_7 = 0xAB7D81; kt_8 = 0xC2B3B4; kt_9 = 0xE4DDDE; kt_10 = 0xF5F2F3;
+  )
+  : n == 3 ? ( // Obsidian
+    kt_a = 0xC9B6FF; kt_1 = 0x070609; kt_2 = 0x0B090E; kt_3 = 0x0C0B11; kt_4 = 0x0F0D14; kt_5 = 0x18161F;
+    kt_6 = 0x726C84; kt_7 = 0x908B9C; kt_8 = 0xB9B7BD; kt_9 = 0xE0DFE2; kt_10 = 0xF3F3F4;
+  )
+  : n == 4 ? ( // Silver Lagoon
+    kt_a = 0x58A8F8; kt_1 = 0xF5F8FC; kt_2 = 0xE1EBF5; kt_3 = 0xD5E3F1; kt_4 = 0xC4D8EB; kt_5 = 0x84ADD6;
+    kt_6 = 0x3B76B1; kt_7 = 0x3B76B1; kt_8 = 0x22384F; kt_9 = 0x10151A; kt_10 = 0x06080A;
+  )
+  : n == 5 ? ( // Cobalt Flare
+    kt_a = 0xFF8A70; kt_1 = 0x080F24; kt_2 = 0x0D1737; kt_3 = 0x0F1B40; kt_4 = 0x12204C; kt_5 = 0x263972;
+    kt_6 = 0x4764BD; kt_7 = 0x7987AE; kt_8 = 0xB2B6C3; kt_9 = 0xDDDFE4; kt_10 = 0xF2F3F5;
+  )
+  : n == 6 ? ( // Emerald Glow
+    kt_a = 0x6CFF8E; kt_1 = 0x0A1C0E; kt_2 = 0x102B16; kt_3 = 0x13321A; kt_4 = 0x163C1E; kt_5 = 0x2A5B35;
+    kt_6 = 0x5C9368; kt_7 = 0x80A889; kt_8 = 0xC1C8C2; kt_9 = 0xDEE3DF; kt_10 = 0xF2F5F3;
+  )
+  : n == 7 ? ( // Ember Gold
+    kt_a = 0xFFCB45; kt_1 = 0x1E1109; kt_2 = 0x2D1A0D; kt_3 = 0x351E0F; kt_4 = 0x3F2412; kt_5 = 0x5F3C25;
+    kt_6 = 0x997157; kt_7 = 0xAB8F7C; kt_8 = 0xC2B8B3; kt_9 = 0xE4E0DD; kt_10 = 0xF5F3F2;
+  )
+  : n == 8 ? ( // Frostbite
+    kt_a = 0x8FF3FF; kt_1 = 0x06181B; kt_2 = 0x082429; kt_3 = 0x0A2B31; kt_4 = 0x0C333A; kt_5 = 0x1B4D56;
+    kt_6 = 0x50949F; kt_7 = 0x78A8B0; kt_8 = 0xB1C1C3; kt_9 = 0xDCE3E4; kt_10 = 0xF2F5F5;
+  )
+  : n == 9 ? ( // Copper Tide
+    kt_a = 0xFFA04D; kt_1 = 0x081E18; kt_2 = 0x0D2E25; kt_3 = 0x0F362B; kt_4 = 0x124033; kt_5 = 0x256050;
+    kt_6 = 0x569987; kt_7 = 0x7CAC9F; kt_8 = 0xC5CECC; kt_9 = 0xDDE4E2; kt_10 = 0xF2F5F4;
+  )
+  : n == 10 ? ( // Plum Gold
+    kt_a = 0xFFD166; kt_1 = 0x200C19; kt_2 = 0x311227; kt_3 = 0x3A152D; kt_4 = 0x451936; kt_5 = 0x683055;
+    kt_6 = 0x935C81; kt_7 = 0xA8809A; kt_8 = 0xC0B4BC; kt_9 = 0xE3DEE1; kt_10 = 0xF5F2F4;
+  )
+  : n == 11 ? ( // Pebble Lemon
+    kt_a = 0xFFE100; kt_1 = 0xD4CDB6; kt_2 = 0xD0C8AF; kt_3 = 0xCCC3A7; kt_4 = 0xC7BEA0; kt_5 = 0xA39462;
+    kt_6 = 0x685E3D; kt_7 = 0x685E3D; kt_8 = 0x2E2A1E; kt_9 = 0x0D0C0A; kt_10 = 0x050403;
+  )
+  : n == 12 ? ( // Graphite Tangerine
+    kt_a = 0xFF7A00; kt_1 = 0x1E1C1A; kt_2 = 0x242220; kt_3 = 0x292624; kt_4 = 0x332F2C; kt_5 = 0x4F4944;
+    kt_6 = 0x9D958E; kt_7 = 0x9D958E; kt_8 = 0xC9C5C2; kt_9 = 0xE9E8E7; kt_10 = 0xF5F5F5;
+  )
+  : n == 13 ? ( // Gunmetal Blue
+    kt_a = 0x78A0FF; kt_1 = 0x292C47; kt_2 = 0x2F3353; kt_3 = 0x35395C; kt_4 = 0x3D426B; kt_5 = 0x5C63A0;
+    kt_6 = 0x959AC2; kt_7 = 0x959AC2; kt_8 = 0xDEDEE3; kt_9 = 0xF8F8F8; kt_10 = 0xFCFCFC;
+  )
+  : n == 14 ? ( // Slate Mint
+    kt_a = 0xB4F5A8; kt_1 = 0x273831; kt_2 = 0x2A3D36; kt_3 = 0x2F443D; kt_4 = 0x344B43; kt_5 = 0x507467;
+    kt_6 = 0x7EA597; kt_7 = 0x7EA597; kt_8 = 0xDEE2E0; kt_9 = 0xFDFDFD; kt_10 = 0xFEFEFE;
+  )
+  : n == 15 ? ( // Ink Azure
+    kt_a = 0x3DB8FF; kt_1 = 0x070F1B; kt_2 = 0x091323; kt_3 = 0x0A1526; kt_4 = 0x0B192D; kt_5 = 0x163159;
+    kt_6 = 0x5B8CD6; kt_7 = 0x5B8CD6; kt_8 = 0xA6BDE0; kt_9 = 0xDBE2EC; kt_10 = 0xF1F4F8;
+  )
+  : n == 16 ? ( // Chalk Apricot
+    kt_a = 0xFF9F5C; kt_1 = 0xFBF3EE; kt_2 = 0xF8E9E1; kt_3 = 0xF6E2D7; kt_4 = 0xF3DBCD; kt_5 = 0xE6B294;
+    kt_6 = 0xC1632D; kt_7 = 0xC5581A; kt_8 = 0x5D361F; kt_9 = 0x231913; kt_10 = 0x0D0907;
+  )
+  : n == 17 ? ( // Concrete Green
+    kt_a = 0x74F000; kt_1 = 0xBACEB7; kt_2 = 0xB3C9B0; kt_3 = 0xADC5AA; kt_4 = 0xA8C1A4; kt_5 = 0x6E9868;
+    kt_6 = 0x435D3F; kt_7 = 0x435D3F; kt_8 = 0x1D261C; kt_9 = 0x090B09; kt_10 = 0x030403;
+  )
+  : n == 18 ? ( // Steel Turquoise
+    kt_a = 0x3FDCC8; kt_1 = 0x193043; kt_2 = 0x1C374C; kt_3 = 0x203E56; kt_4 = 0x22425C; kt_5 = 0x35668F;
+    kt_6 = 0x71A2CA; kt_7 = 0x71A2CA; kt_8 = 0xD1D8DD; kt_9 = 0xEDEEEF; kt_10 = 0xF5F7F9;
+  )
+  : n == 19 ? ( // Linen Meadow
+    kt_a = 0x78DC4A; kt_1 = 0xFAF9F2; kt_2 = 0xF5F3E9; kt_3 = 0xF1EEE1; kt_4 = 0xECE9D8; kt_5 = 0xB9B59F;
+    kt_6 = 0x5F7FB0; kt_7 = 0x5F7FB0; kt_8 = 0x2C3C62; kt_9 = 0x14161C; kt_10 = 0x07080A;
+  );
+  kt_light = n == 4 || n == 11 || n == 16 || n == 17 || n == 19;
+  kt_0 = kt_light ? 0xFFFFFF : 0; kt_11 = kt_light ? 0 : 0xFFFFFF;
+  kt_n = n;
+);
+
+function kt_lin(v) ( v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ^ 2.4; );
+function kt_lum(r, g, b) ( 0.2126 * kt_lin(r) + 0.7152 * kt_lin(g) + 0.0722 * kt_lin(b); );
+function kt_lumc(c) ( kt_lum(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255); );
+function kt_step(lo, hi, y0, y1) ( kt_lo = lo; kt_hi = hi; kt_t = min(1, (kt_yy - y0) / (y1 - y0)); );
+function kt_hue(r, g, b) local(mx, mn, d) // to kt_h, 0 to 6
+(
+  mx = max(r, max(g, b)); mn = min(r, min(g, b)); d = max(0.000001, mx - mn);
+  kt_h = mx == mn ? 0 : mx == r ? (g - b) / d + (g < b ? 6 : 0) : mx == g ? (b - r) / d + 2 : (r - g) / d + 4;
+  kt_s = mx == mn ? 0 : d / max(0.000001, 1 - abs(mx + mn - 1));
+);
+
+function kt_turn() local(r, g, b, chroma, gr, gg, gb, want, ah, as, hr, hg, hb, lo, hi, m, c, k, d)
+(
+  kt_n > 0 ? (
+    r = min(1, max(0, gfx_r)); g = min(1, max(0, gfx_g)); b = min(1, max(0, gfx_b));
+    kt_yy = kt_lum(r, g, b);
+    kt_yy < 0.006897 ? kt_step(kt_0, kt_1, 0.000000, 0.006897)
+    : kt_yy < 0.012197 ? kt_step(kt_1, kt_2, 0.006897, 0.012197)
+    : kt_yy < 0.015733 ? kt_step(kt_2, kt_3, 0.012197, 0.015733)
+    : kt_yy < 0.020056 ? kt_step(kt_3, kt_4, 0.015733, 0.020056)
+    : kt_yy < 0.050607 ? kt_step(kt_4, kt_5, 0.020056, 0.050607)
+    : kt_yy < 0.175588 ? kt_step(kt_5, kt_6, 0.050607, 0.175588)
+    : kt_yy < 0.280544 ? kt_step(kt_6, kt_7, 0.175588, 0.280544)
+    : kt_yy < 0.464918 ? kt_step(kt_7, kt_8, 0.280544, 0.464918)
+    : kt_yy < 0.749921 ? kt_step(kt_8, kt_9, 0.464918, 0.749921)
+    : kt_yy < 0.902940 ? kt_step(kt_9, kt_10, 0.749921, 0.902940)
+    : kt_step(kt_10, kt_11, 0.902940, 1.000000);
+    gr = (((kt_lo >> 16) & 255) * (1 - kt_t) + ((kt_hi >> 16) & 255) * kt_t) / 255;
+    gg = (((kt_lo >> 8) & 255) * (1 - kt_t) + ((kt_hi >> 8) & 255) * kt_t) / 255;
+    gb = ((kt_lo & 255) * (1 - kt_t) + (kt_hi & 255) * kt_t) / 255;
+    chroma = max(r, max(g, b)) - min(r, min(g, b));
+    chroma > 0.05 ? (
+      want = kt_lumc(kt_lo) * (1 - kt_t) + kt_lumc(kt_hi) * kt_t;
+      kt_hue(r, g, b); ah = kt_h; as = kt_s;
+      d = abs(ah - 0.949020); d > 3 ? d = 6 - d;
+      d < 0.48 && as >= 0.3 ? ( // the family's yellows and oranges: the accent
+        kt_hue(((kt_a >> 16) & 255) / 255, ((kt_a >> 8) & 255) / 255, (kt_a & 255) / 255);
+        ah = kt_h; as *= kt_s;
+        // light words go on it: over a greyer theme's, darker still
+        want = kt_light ? max(want, min(0.13, (kt_lumc(kt_1) + 0.05) / 4.7 - 0.05)) : min(want, kt_lumc(kt_a));
+      );
+      hr = min(1, max(0, abs(ah - 3) - 1)) - 0.5;
+      hg = min(1, max(0, 2 - abs(ah - 2))) - 0.5;
+      hb = min(1, max(0, 2 - abs(ah - 4))) - 0.5;
+      lo = 0; hi = 1; k = 0;
+      while (k < 12) (
+        m = (lo + hi) * 0.5; c = (1 - abs(2 * m - 1)) * as;
+        kt_lum(m + c * hr, m + c * hg, m + c * hb) < want ? lo = m : hi = m;
+        k += 1;
+      );
+      k = min(1, (chroma - 0.05) / 0.1); // a grey with a little colour is partly both
+      gr += (m + c * hr - gr) * k; gg += (m + c * hg - gg) * k; gb += (m + c * hb - gb) * k;
+    );
+    gfx_r = gr; gfx_g = gg; gfx_b = gb;
+  );
+);
+
+function kt_set(r, g, b, a) ( gfx_set(r, g, b, a); kt_turn(); );
+
+KT_WAS = 126; KT_SHOWN = 127; // images
+function kt_copy(from, to) local(x, y, a, d, m)
+(
+  x = gfx_x; y = gfx_y; a = gfx_a; d = gfx_dest; m = gfx_mode;
+  gfx_setimgdim(to, gfx_w, gfx_h); gfx_dest = to; gfx_x = 0; gfx_y = 0; gfx_a = 1;
+  gfx_mode = 6; // every pixel as it is
+  gfx_blit(from, 1, 0);
+  gfx_x = x; gfx_y = y; gfx_a = a; gfx_dest = d; gfx_mode = m;
+);
+
+// First in @gfx: the theme, and a press or a release heard.
+function kt_begin() local(down)
+(
+  slider24 > KT_THEMES - 0.5 ? slider24 = 4;   // Silver Lagoon, which was the last before 28 December 2026
+  kt_pick(kt_host ? 0 : min(KT_THEMES - 1, max(0, floor(slider24 + 0.5))));
+  down = mouse_cap & 3;
+  down != kt_down ? (
+    down ? ( kt_dx = mouse_x; kt_dy = mouse_y; kt_drag = 0; );
+    !kt_drag && kt_kept && kt_w == gfx_w && kt_hh == gfx_h && !kt_host && calm < 0.5 ? (
+      kt_copy(KT_SHOWN, KT_WAS); kt_fade = 1; kt_new = 1;
+    );
+    kt_down = down;
+  );
+  down && !kt_drag && abs(mouse_x - kt_dx) + abs(mouse_y - kt_dy) >= 4 * max(1, gfx_ext_retina) ? ( kt_drag = 1; kt_fade = 0; );
+);
+
+// Last in @gfx: what was shown, going; then what is shown, kept while the pointer is here.
+function kt_end() local(k, m)
+(
+  kt_w != gfx_w || kt_hh != gfx_h ? kt_fade = 0;
+  kt_fade ? (
+    kt_new ? ( kt_new = 0; kt_t0 = time_precise(); ); // from now: a menu may have been open since
+    k = 1 - (time_precise() - kt_t0) / 0.16;
+    k <= 0 ? kt_fade = 0 : (
+      gfx_a = k * k * (3 - 2 * k); gfx_x = 0; gfx_y = 0;
+      m = gfx_mode; gfx_mode = 6;
+      gfx_blit(KT_WAS, 1, 0);
+      gfx_a = 1; gfx_mode = m;
+    );
+  );
+  kt_w = gfx_w; kt_hh = gfx_h;
+  kt_kept = !kt_host && calm < 0.5 && (kt_down || (mouse_x >= 0 && mouse_y >= 0 && mouse_x < gfx_w && mouse_y < gfx_h));
+  kt_kept ? kt_copy(-1, KT_SHOWN);
+);
+
+// The choice, as items at the end of a menu; and what was chosen, given the number of the first.
+function kt_name(n)
+(
+  n == 0 ? "Midnight Yellow"
+  : n == 1 ? "Violet Lime"
+  : n == 2 ? "Crimson Night"
+  : n == 3 ? "Obsidian"
+  : n == 4 ? "Silver Lagoon"
+  : n == 5 ? "Cobalt Flare"
+  : n == 6 ? "Emerald Glow"
+  : n == 7 ? "Ember Gold"
+  : n == 8 ? "Frostbite"
+  : n == 9 ? "Copper Tide"
+  : n == 10 ? "Plum Gold"
+  : n == 11 ? "Pebble Lemon"
+  : n == 12 ? "Graphite Tangerine"
+  : n == 13 ? "Gunmetal Blue"
+  : n == 14 ? "Slate Mint"
+  : n == 15 ? "Ink Azure"
+  : n == 16 ? "Chalk Apricot"
+  : n == 17 ? "Concrete Green"
+  : n == 18 ? "Steel Turquoise"
+  : "Linen Meadow";
+);
+function kt_items(m) local(i)
+(
+  !kt_host ? (
+    strcat(m, "||>Theme"); i = 0;
+    loop(KT_THEMES,
+      strcat(m, "|"); slider24 == i ? strcat(m, "!"); i == KT_THEMES - 1 ? strcat(m, "<"); strcat(m, kt_name(i));
+      i += 1;
+    );
+  );
+);
+function kt_took(r, first)
+(
+  r >= first && r < first + KT_THEMES ? ( slider24 = r - first; sliderchange(slider24); );
+);
+// ==== end of the look ====
+
 @slider
 update_globals();
 
@@ -1999,14 +2261,14 @@ nq = 0;
 while (midirecv(mofs, m1, m2, m3)) (
   nq < MIDIQ_MAX ? ( MIDIQ[nq*4] = mofs; MIDIQ[nq*4+1] = m1; MIDIQ[nq*4+2] = m2; MIDIQ[nq*4+3] = m3; nq += 1; );
 );
-// audition request from the GUI
+// audition request from the GUI; 0x100 marks its notes as Play C4's own
 aud_req ? (
-  nq < MIDIQ_MAX ? ( MIDIQ[nq*4] = 0; MIDIQ[nq*4+1] = 0x90; MIDIQ[nq*4+2] = aud_note; MIDIQ[nq*4+3] = 100; nq += 1; );
+  nq < MIDIQ_MAX ? ( MIDIQ[nq*4] = 0; MIDIQ[nq*4+1] = 0x190; MIDIQ[nq*4+2] = aud_note; MIDIQ[nq*4+3] = 100; nq += 1; );
   aud_req = 0; aud_left = 1.2*srate; aud_on = 1;
 );
 aud_on ? (
   aud_left -= samplesblock;
-  aud_left <= 0 ? ( nq < MIDIQ_MAX ? ( MIDIQ[nq*4] = 0; MIDIQ[nq*4+1] = 0x80; MIDIQ[nq*4+2] = aud_note; MIDIQ[nq*4+3] = 0; nq += 1; ); aud_on = 0; );
+  aud_left <= 0 ? ( nq < MIDIQ_MAX ? ( MIDIQ[nq*4] = 0; MIDIQ[nq*4+1] = 0x180; MIDIQ[nq*4+2] = aud_note; MIDIQ[nq*4+3] = 0; nq += 1; ); aud_on = 0; );
 );
 gui_dirty ? ( update_globals(); gui_dirty = 0; );
 qi = 0; spos = 0;
@@ -2014,9 +2276,9 @@ expr = cc11*(breath_seen ? cc2 : 1);
 
 @sample
 while (qi < nq && MIDIQ[qi*4] <= spos) (
-  st = MIDIQ[qi*4+1] & 0xF0; d1 = MIDIQ[qi*4+2]; d2 = MIDIQ[qi*4+3];
-  st == 0x90 && d2 > 0 ? note_on(d1, d2) :
-  (st == 0x80 || (st == 0x90 && d2 == 0)) ? note_off(d1) :
+  aud = (MIDIQ[qi*4+1] & 0x100) > 0; st = MIDIQ[qi*4+1] & 0xF0; d1 = MIDIQ[qi*4+2]; d2 = MIDIQ[qi*4+3];
+  st == 0x90 && d2 > 0 ? note_on(d1, d2, aud) :
+  (st == 0x80 || (st == 0x90 && d2 == 0)) ? note_off(d1, aud) :
   st == 0xE0 ? bend = ((d2*128 + d1) - 8192)/8192 :
   st == 0xD0 ? at_press = d1/127 :
   st == 0xB0 ? (
@@ -2126,6 +2388,7 @@ file_var(0, calm);
 calm = calm > 0.5;
 
 @gfx 940 720
+kt_begin();
 
 // ---- one scale for every size in the window: Retina (ADR 0021) times the
 // interface size chosen under Options (ADR 0023)
@@ -2144,7 +2407,7 @@ gw = gfx_w; gh = gfx_h;
 // ---- colours (0xRRGGBB). Every word is at least 7:1 on what it sits on
 // (ADR 0023); tools/hig_check.py measures each one on the real pixels.
 C_WIN = 0x1B1C20; C_TILE = 0x25262D; C_TILE_HOV = 0x30333D; C_PREV = 0x212228; C_SUNK = 0x17181C;
-C_BTN = 0x2E303B; C_BTN_HOV = 0x404552; C_ON = 0x2B4C80; C_EDGE = 0x6D7581; C_SEG = 0x1C1D21; C_MAT_HOV = 0x3D424F;
+C_BTN = 0x2E303B; C_BTN_HOV = 0x404552; C_ON = 0x2B4C80; C_EDGE = 0x6D7581; C_SEG = 0x1C1D21;
 C_POP = 0x30323C;    // the picker: a raised surface, lighter than the window (ADR 0024)
 C_CTX = 0x5C626E;    // the rest of the instrument behind a part in the picker
 T_MAIN = 0xF2F2F7;   // names, values, button labels: 11:1 or more
@@ -2159,7 +2422,7 @@ C_RING = 0xF2F4F7;   // the keyboard focus ring
 // cell, 3.7:1 on the window; C_TRACK outlines what sits inside a cell (a
 // slider's track, Play Mode's two halves), 3.5:1 on the cell even hovered
 C_TRACK = 0x80879A;
-function col(c) ( gfx_set(((c >> 16) & 255)/255, ((c >> 8) & 255)/255, (c & 255)/255, 1); );
+function col(c) ( kt_set(((c >> 16) & 255)/255, ((c >> 8) & 255)/255, (c & 255)/255, 1); );
 // an outline in colour c, inside (x, y, w, h), thicker at larger sizes
 function edge(c, x, y, w, h) local(k)
 (
@@ -2221,7 +2484,7 @@ hig_audit ? HIG_TXT[0] = 0;
 // click anywhere else only closes it (ADR 0024). inbox() and focusable()
 // below ignore everything else while ui_block is set.
 ui_block = pop_c >= 0;
-pclick = clicked; pwheel = wheel;
+pclick = clicked;
 // A preset or Surprise Me replaces the whole instrument. The frame that asks
 // for it adds a REAPER undo point (sliderchange(-1) from @gfx); this one makes
 // the change and adds another, so Edit -> Undo puts back the instrument as it
@@ -2261,8 +2524,7 @@ function button(id, x, y, w, h, s, on) local(hv, tw, th, f)
   // (inside the picker the edge is the lighter grey, 3:1 on its raised surface)
   rbox(x, y, w, h, 6*gsc, on ? C_ON : hv ? C_BTN_HOV : C_BTN, id >= 70 ? C_TRACK : C_EDGE);
   gfx_setfont(2); col(T_MAIN);
-  gfx_measurestr(s, tw, th); gfx_x = x + 0.5*(w - tw); gfx_y = y + 0.5*(h - th) - (on ? gsc : 0); say(s);
-  on ? gfx_rect(x + 0.5*(w - tw), y + h - 5*gsc, tw, max(1, 2*gsc), 1);
+  gfx_measurestr(s, tw, th); gfx_x = x + 0.5*(w - tw); gfx_y = y + 0.5*(h - th); say(s);
   (hv && (id >= 70 ? pclick : clicked)) || activated(id);
 );
 // the four kinds of part have a colour each: energy and exciter orange, the
@@ -2283,7 +2545,7 @@ function part_col(c) local(h, r, g, b, m, a)
     m = slider(m + 1)|0; a = age_*(is_metal(m) ? 0.8 : 0.45);
     r += a*(0.80 - r); g += a*(0.50 - g); b += a*(0.33 - b);
   );
-  gfx_set(r, g, b, 1);
+  kt_set(r, g, b, 1);
 );
 // a part's kind in title style, for the picker's heading
 function cat_name(c)
@@ -2515,7 +2777,7 @@ function chooser() local(c, n, mc, v, cols, rows, cw, chh, g, ip, hh, pw, ph, px
   py = floor(max(pad, min(gh - pad - ph, py)));
   hig_audit ? hig_forget(px, py, pw, ph);
   // a soft shadow, then the raised surface
-  k = 3; loop(3, gfx_set(0, 0, 0, 0.12); rfill(px - k*gsc, py - k*gsc + 3*gsc, pw + 2*k*gsc, ph + 2*k*gsc, (10 + k)*gsc); k -= 1;);
+  k = 3; loop(3, kt_set(0, 0, 0, 0.12); rfill(px - k*gsc, py - k*gsc + 3*gsc, pw + 2*k*gsc, ph + 2*k*gsc, (10 + k)*gsc); k -= 1;);
   rbox(px, py, pw, ph, 10*gsc, C_POP, C_EDGE);
   gfx_setfont(2); col(T_MAIN); gfx_measurestr(cat_name(c), tw, th);
   gfx_x = px + ip; gfx_y = py + ip + 0.5*(hh - th); say(cat_name(c));
@@ -2539,7 +2801,7 @@ function chooser() local(c, n, mc, v, cols, rows, cw, chh, g, ip, hh, pw, ph, px
     gfx_setfont(1); col(T_MAIN); gfx_measurestr(opt_name(c, i), tw, th);
     gfx_x = cx + 0.5*(cw - tw); gfx_y = cy + chh - 25*gsc; say(opt_name(c, i));
     // the one in use: an edge in its colour and a bar under its name
-    on ? ( col(T_MAIN); gfx_rect(floor(cx + 0.5*(cw - tw)), floor(cy + chh - 25*gsc + th) + gsc, tw, max(1, floor(1.5*gsc)), 1); );
+
     (ui_block && hvc && pclick) || activated(70 + i) ? set_part(c, i);
     i += 1;
   );
@@ -2616,7 +2878,7 @@ function ctl_mid(k) ( k==1?100:k==3?100:k==7?150:0; );
 function ctl_step(k) ( k==9?0.1:1; );
 // the part whose colour the control takes
 function ctl_part(k) ( k==0?0:k==1?4:k==2?2:k==3?10:k==4?1:k==5?4:k==6?11:k==7?8:k==8?9:k==9?7:2; );
-function ctl_col(k) ( k == 10 ? gfx_set(0.85, 0.5, 0.3, 1) : group_col(ctl_part(k)); );
+function ctl_col(k) ( k == 10 ? kt_set(0.85, 0.5, 0.3, 1) : group_col(ctl_part(k)); );
 function ctl_pos(k, v) local(a, b, m)
 (
   a = ctl_min(k); b = ctl_max(k); m = ctl_mid(k);
@@ -2693,7 +2955,7 @@ function control(k, x, y, w, h, vin) local(v, p, hv, x0, x1, ty, hx, tw, th, tw1
       wy_ = floor(segy + 0.5) + max(1, floor(gsc + 0.5)) + 0.5*gsc;
       gfx_x = d + 0.5*(sw_ - tw); gfx_y = wy_; say(s);
       // (on whole pixels below the word's box, whatever the size)
-      on ? gfx_rect(d + 0.5*(sw_ - tw), ceil(wy_ + th) + floor(0.5*gsc), tw, max(1, floor(1.5*gsc)), 1);
+
       z += 1;
     );
     hv && clicked ? set_ctl(k, mouse_x >= x + 0.5*w);
@@ -2783,12 +3045,14 @@ bxx += wA + bgap;
 button(4, bxx, byy, wO, bh_, "Options", 0) ? (
   sprintf(#menu, "%sInterface Size 100%%|%sInterface Size 125%%|%sInterface Size 150%%|%sInterface Size 200%%||%sReduce Motion",
           ui_zoom == 1 ? "!" : "", ui_zoom == 1.25 ? "!" : "", ui_zoom == 1.5 ? "!" : "", ui_zoom == 2 ? "!" : "", calm ? "!" : "");
+  kt_items(#menu);
   // a size the window cannot hold says so, greyed, at the end (it takes no number)
   zoom_fit < ui_zoom - 0.005 ? ( sprintf(#zf, "||#Shown at %d%% Until the Window Is Larger", floor(100*zoom_fit + 0.5)); strcat(#menu, #zf); );
   gfx_x = bxx; gfx_y = byy + bh_;
   r = gfx_showmenu(#menu);
   r >= 1 && r <= 4 ? ui_zoom = (r == 1 ? 1 : r == 2 ? 1.25 : r == 3 ? 1.5 : 2);
   r == 5 ? calm = !calm;
+  kt_took(r, 6);
 );
 top_ = byy + bh_;
 
@@ -2978,7 +3242,7 @@ prev_on ? (
     st0 = (scope_w - 1024 + SCOPE_LEN) & (SCOPE_LEN - 1); k = 0;
     while (k < 400 && !(SCOPE_BUF[(st0 + k) & (SCOPE_LEN - 1)] <= 0 && SCOPE_BUF[(st0 + k + 1) & (SCOPE_LEN - 1)] > 0)) ( k += 1; );
     st0 += k; sc_ = 0.45*sh/max(0.05, vis_lvl);
-    gfx_set(0.45, 0.9, 0.6, 1); k = 0;
+    kt_set(0.45, 0.9, 0.6, 1); k = 0;
     loop(sw - 1,
       y0 = SCOPE_BUF[(st0 + floor(k*512/sw)) & (SCOPE_LEN - 1)]; y1 = SCOPE_BUF[(st0 + floor((k + 1)*512/sw)) & (SCOPE_LEN - 1)];
       j = 0; loop(max(1, floor(gsc + 0.5)), gfx_line(sx + k, sy + 0.5*sh - y0*sc_ + j, sx + k + 1, sy + 0.5*sh - y1*sc_ + j, 1); j += 1;);
@@ -3008,3 +3272,4 @@ fr_on && focus_id > 0 ? (
   col(C_RING); k = 0;
   loop(max(2, floor(2*gsc + 0.5)), gfx_roundrect(floor(fr_x - 3*gsc) - k, floor(fr_y - 3*gsc) - k, floor(fr_w + 6*gsc) + 2*k, floor(fr_h + 6*gsc) + 2*k, floor(9*gsc) + k, 0); k += 1;);
 );
+kt_end();

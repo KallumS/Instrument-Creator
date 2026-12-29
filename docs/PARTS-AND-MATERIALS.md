@@ -86,7 +86,10 @@ released voice with the lowest level follower, else the oldest. A voice is
 freed when `t > 50 ms`, the level follower (peak, 50 ms release) < 2·10⁻⁵,
 the drive envelope < 0.002, no pulse is active, and it is released or has a
 non-steady source. Mono mode uses voice 0 with a held-note stack
-(`NOTE_STACK`) for last-note priority.
+(`NOTE_STACK`) for last-note priority. Changing Play mode releases every
+sounding note (`release_all`). Notes from Play C4 carry `V_AUD` = 1 (and
++256 in the stack), so they and a key on the same note never release each
+other.
 
 Pan: `p = 0.5 + 0.3·clip((note − 60)/30, ±1)`, gains `√2·cos(πp/2)`,
 `√2·sin(πp/2)`.
@@ -839,12 +842,13 @@ violin lost 7 dB and the piano 8 dB; blown instruments gain level with age
 
 | Check | Result |
 |---|---|
-| Stability (`check.py`): every energy × exciter × element at age 0 and 100 (48 kHz), at 44.1 and 96 kHz, 19 slider extremes and every option of every part (31 materials) on six instruments; chord at three velocities; fails on non-finite output, a tail growing after release, or a tail > −45 dB | 0 failures |
+| Stability (`check.py`): every energy × exciter × element at age 0 and 100 (48 kHz), at 44.1 and 96 kHz, 19 slider extremes and every option of every part (31 materials) on six instruments; chord at three velocities; fails on a render that did not happen, silence (peak < −80 dBFS), non-finite output, a tail growing after release, or a tail > −45 dB | 0 failures |
 | Pitch, reed on air column, C2–G6 | −2 … +1 c |
 | Pitch, plucked steel / nylon string, C2–G4 | 0 … +7 c |
 | Pitch, lips / jet / bowed string | §4.6 |
 | Loudness spread across parts | < 0.2 dB (except capped) |
-| CPU, 8-note chords at 48 kHz | reed 3 %, struck plate 7 %, bowed string 8 %, bowed plate 14 % of one core; worst sweep case 27.5 % (3 notes, 96 kHz) |
+| CPU, 8-note chords, one core of an Apple M1 (earlier figures had one voice sounding, SESSION-LOG §27) | at 48 / 96 kHz: reed 9 / 18 %, bowed string 10 / 19 %, struck plate 21 / 42 %, bowed bar 43 / 87 %, bowed membrane 62 / 123 % |
+| Playing (`play_check.py`): chords, voice stealing, repeats, pedal, Poly ↔ Mono, Play C4, aged legato, part changes mid-chord | 27 checks pass |
 | Playing behaviour | Mono slide C4→E4 ≈ 150 ms; bend and Levers reach D4 (293.2 Hz); sustain pedal holds; Electronics vibrato at 5.5 Hz |
 | GUI | screenshots of every option and material, and of Age (`tools/shot.py`); rendered in REAPER on macOS (Retina) as in ysfx; layout checked at 800×480, 800×560, 966×565, 940×720, 1200×860; the control strip's drag, jump, Shift-drag, wheel, double-click reset and Poly/Mono switch checked with `tools/click.cpp` (values and automation flags) |
 
