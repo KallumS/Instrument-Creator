@@ -72,6 +72,8 @@ tools/analyse.py          render/measure helpers (LUFS, YIN pitch), the part and
 tools/sweep.py            every energy x exciter x element: level, pitch, flags
 tools/range.py            one combination across the keyboard (pitch, level)
 tools/probe.py            one note: level over time, pitch, strongest partials
+tools/play.cpp            play events, move sliders, press Play C4; prints every voice's state
+tools/play_check.py       chords, pedal, Mono, Play C4, changes mid-note: must say "all checks passed"
 tools/check.py            stability sweep (age 0/100, 3 sample rates, extremes, every part and material)
 tools/trims.py            loudness trims; tools/apply_trims.py adds them to the plugin
 tools/age_test.py         what Age does to every preset (level, ring, brightness, tuning)
@@ -112,7 +114,8 @@ EXTRA_TARGETS=jsfx_state_check plugin/build.sh && plugin/build/jsfx_state_check 
 python3 tools/range.py 1=0 2=0 3=5           # one combination across the keyboard
 python3 tools/sweep.py 60 > sweep.txt        # ~2 min; grep QUIET|TAIL|PITCH
 python3 tools/trims.py > t.txt && python3 tools/apply_trims.py t.txt   # repeat until ~0
-python3 tools/check.py                        # ~40 min: run in the background; must say 0 failure(s)
+python3 tools/check.py                        # ~2 min on 8 cores; must say 0 failure(s)
+python3 tools/play_check.py                   # seconds; run after any change to voices or MIDI
 python3 tools/age_test.py                     # ~10 min
 python3 tools/shot.py out.png 940 720 mx my 3=2 4=8   # then look at the PNG
 SHOT_SCALE=2 python3 tools/shot.py out.png 1880 1440   # as on the user's Retina Mac
@@ -131,6 +134,8 @@ tools/build/hig Instrument-Creator.jsfx 940 720 frame set=pop_c,2 frame focus ca
   (`VOICE_BASE`, `LINE_BASE`); voice fields are `V_*`. Never let two names
   differ only in case.
 - **No scientific notation.** Write decimals, or `200*10^9`.
+- **A minus sign binds tighter than `^`**: `-10^20` is `(-10)^20`, positive.
+  Write `-(10^20)`. This made Poly play one note until 29 December 2026.
 - **Functions are inlined and must be defined before they are used**, and
   globals are shared: declare `local()` for everything a function uses as
   scratch.
@@ -300,6 +305,10 @@ line A.
 - Lips on a membrane: bone 57 c flat, jelly 26 c sharp; the rest within 25 c.
 - Lips driven by a single push sag in pitch as the push fades (the pull
   depends on pressure).
+- Eight bowed-membrane notes at 96 kHz need more than one core of an M1
+  (123 %; 62 % at 48 kHz), so they can drop out.
+- `hig_check.py` fails two text-position checks on a Mac (its fonts' widths);
+  it passes on Linux.
 - Rubber, paper, cardboard, leather, jelly, PVC and cling film are less lossy
   than the real materials, so that they can be played.
 - First check in REAPER (macOS, Retina, session 1): the window rendered as

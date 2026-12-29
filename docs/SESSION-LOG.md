@@ -679,6 +679,32 @@ found: wrap, don't rewrite (ADR 0025).
 - Not yet seen in a DAW: playing it, the window inside a host, automation
   recorded from the window, a Retina screen.
 
+## 27. An outside review: Poly played one note (29 December 2026)
+
+`find_voice` scored a free voice `-10^20`, which EEL2 reads as `(-10)^20`: a
+free voice looked worst, so every note took the voice already sounding. No
+test counted notes. Fixed with brackets, and with it:
+
+- changing Play Mode releases every note (seven voices would have stuck);
+- Play C4 and a key on C4 no longer end each other's note (`V_AUD`);
+- Mono's return to a held note keeps that note's age detune, and the next
+  glide starts from it (`last_pitch`);
+- `analyse.render` raises `RenderError` where it used to return silence, so
+  `check.py` counts failed renders, and silence, as failures. It runs in
+  parallel: 1542 cases in 1 min 36 s on an M1, 0 failures.
+
+`tools/play_check.py` (27 checks) fails 17 on the old code. Six single-note
+renders are sample-identical to before, so the trims stand. What chords
+change: eight notes are a median 14.8 LU louder than one, and reach the
+limiter in 103 of the 216 combinations at velocity 100 (four notes: 32).
+CPU for real chords is in PARTS-AND-MATERIALS. Not heard in REAPER yet.
+
+On this branch only the fix was taken (a cherry-pick, not `git merge main`), so
+the twenty themes stay out of Live's colours. `ableton/actions.js` marks Play
+C4's notes with 0x100, as the JSFX's `@block` does. `memory` in `device.json` went from 524288 to
+1048576: that held six voices' delay lines, and eight need 655360. The tests
+read it from there now, and play eight notes. Not opened in Live.
+
 ## Where things stand
 
 Sound (unchanged since session 1):
