@@ -39,6 +39,10 @@
         <changelog><![CDATA[Twenty themes to choose from now: Porcelain is gone. Whichever other theme you use stays as it is.]]></changelog>
         <source main="main">https://raw.githubusercontent.com/KallumS/Instrument-Creator/7b9d14c4eec1a121ab525fbef919282549c724ca/Instrument-Creator.jsfx</source>
       </version>
+      <version name="1.4" author="kallums" time="2026-12-29T15:32:37Z">
+        <changelog><![CDATA[Chords: Poly plays up to eight notes at once. It only ever played one before. Chords are louder than single notes, so projects that play them may need turning down. Changing Play Mode no longer leaves notes stuck, Play C4 no longer cuts off a C4 you're holding, and an aged instrument in Mono keeps each note's own tuning when you go back to a note still held.]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/KallumS/Instrument-Creator/29a59461b072877b4e02c813f8d2d04185f82bcb/Instrument-Creator.jsfx</source>
+      </version>
       <metadata>
         <description><![CDATA[{\pard Instrument Creator\par
 Build instruments that don't exist, from parts, and play them from a MIDI keyboard: a glass trumpet, a violin made of ice, a marimba of marble bars.\par
