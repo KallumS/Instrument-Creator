@@ -826,3 +826,10 @@ The user asked for the Ableton versions to look like Ableton, using the Ableton-
 - **Colours**: the scheme is Starting Blocks' Live 8 theme of 18 September (commit 2765b0a3, found in its history, not on any branch), now `ableton/kit/palette.js`. Two changes to it for 7:1 words: the chrome a step darker (#3E3E3E) and light buttons with dark ink. The window's own colours are translated as it draws (`Palette.tone`), so the script is unchanged. AutoCC paints its window in its ink colour, which made it near-black at first; the ink is #1A1A1A now, dark enough for words on a button and light enough to be a ground.
 - `kit/test/palette_suite.js`: every word 7:1 on every surface, edges 3:1, the greys neutral, the house scheme translated without losing a contrast. Each rule was broken on purpose; the yellow-shade rule was missed at first (the check only asked that the shade was lighter) and now asks that it is amber.
 - Not done: opening it in Live.
+
+## 2026-12-31 - The Ableton kit: changes are whole
+
+The shared kit (`ableton/kit/`) was brought level with Midi Variator's, where the reasons are recorded (its decision 0019, "In Live too, a change is whole"). A change to the Live set is now checked and, if Live refuses part of it, all taken back. Writing into the open clip leaves muted notes and notes outside the loop alone.
+
+- This device only reads from the Live set, so nothing it does changes; the bundle is rebuilt because it carries the file.
+- Not opened in Live: tested in Node on a stand-in for Max and Live.
