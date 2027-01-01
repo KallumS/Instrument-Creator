@@ -64,8 +64,8 @@ tools/shot.cpp            screenshot of @gfx (plays a note first); tools/shot.py
 tools/render_parts.py     Blender (pip install bpy): the 3D renders, set aside (ADR 0024); the folder it wrote is in git history
 tools/click.cpp           drive @gfx with a mouse script; prints sliders 1-23 and automation flags; CLICK_MENU=n picks menu item n
 tools/hig.cpp             drive @gfx with keys and the mouse; prints the focus list, variables, the parts' boxes and labels (cats), and each string's contrast on the pixels under it
-tools/hig_check.py        the window against Apple's HIG Foundations (ADR 0023, 0024): 361 checks, under a minute; must say "all checks passed"
-tools/hig_bite.py         breaks each HIG rule in a temporary copy and checks hig_check.py fails (60 cases, ~15 min; all must say BIT; give words to run some)
+tools/hig_check.py        the window against Apple's HIG Foundations (ADR 0023, 0024): 378 checks, under a minute; must say "all checks passed"
+tools/hig_bite.py         breaks each HIG rule in a temporary copy and checks hig_check.py fails (63 cases, ~15 min; all must say BIT, and on a Mac look at which check failed, as two always do; give words to run some)
 tools/inspect.cpp         dump plugin memory after N blocks of a held note
 tools/analyse.py          render/measure helpers (LUFS, YIN pitch), the part and material name lists
 tools/sweep.py            every energy x exciter x element: level, pitch, flags
@@ -186,6 +186,8 @@ tools/build/hig Instrument-Creator.jsfx 940 720 frame set=pop_c,2 frame focus ca
 - **Any sound change moves loudness** (ADR 0011): re-run `trims.py` +
   `apply_trims.py` until the corrections are ~0 (usually three passes).
   Materials are not trimmed.
+- **Chords are turned down** (ADR 0027) by the notes sounding, on the sum of
+  the voices. One note must stay exactly as it is, or the trims are stale.
 - **Playable beats exact** for extreme materials (ADR 0015): record the real
   value next to the one used.
 - **Age scales existing physics** (ADR 0018); a new age effect should do the
@@ -248,7 +250,8 @@ tools/build/hig Instrument-Creator.jsfx 940 720 frame set=pop_c,2 frame focus ca
     calls `sliderchange(-1)` in the frame that asks and again after the
     change, made next frame (`want_preset`, `want_rand`), so REAPER's Undo
     puts the old instrument back. `tools/build/hig` prints each undo point.
-- **The window's preferences are in `@serialize`** (`ui_zoom`, `calm`):
+- **The window's preferences are in `@serialize`** (`ui_zoom`, `calm`,
+  and `part_lock`, the parts Surprise Me leaves alone, ADR 0028):
   saved with the project, never slider values, so presets and automation
   never touch them. Only the window writes them; append new ones at the end.
 
