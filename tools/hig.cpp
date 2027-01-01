@@ -107,7 +107,7 @@ int main(int argc,char**argv){
     else if(k=="roundtrip"){
       ysfx_state_t*st=ysfx_save_state(fx);
       ysfx_t*fx2=load(argv[1]); ysfx_load_state(fx2,st); ysfx_state_free(st);
-      printf("restored ui_zoom %g calm %g\n", *ysfx_find_var(fx2,"ui_zoom"), *ysfx_find_var(fx2,"calm"));
+      printf("restored ui_zoom %g calm %g part_lock %g\n", *ysfx_find_var(fx2,"ui_zoom"), *ysfx_find_var(fx2,"calm"), *ysfx_find_var(fx2,"part_lock"));
       ysfx_free(fx2);
     }
     else { fprintf(stderr,"unknown step %s\n",a.c_str()); return 6; }

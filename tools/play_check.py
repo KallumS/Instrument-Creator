@@ -217,6 +217,26 @@ def _():
         assert k.finite() and np.abs(k.y).max() <= 1, f"peak {np.abs(k.y).max()}"
 
 
+def loudest(k):
+    return max(analyse.lufs(k.y[int(t * SR):int((t + 0.4) * SR)]) for t in np.arange(0.1, 1.5, 0.1))
+
+
+for s, name in ((REED, "reed"), (STRUCK, "struck bar"), ({1: 1, 2: 3, 3: 0}, "bowed string"), ({1: 2, 2: 2, 3: 0}, "struck string")):
+    @check(f"a chord is not much louder than one note ({name})")
+    def _(s=s):
+        one = np.median([loudest(Take(s, on(0.1, n), 2)) for n in (48, 60, 72)])
+        for c, lo, hi in ((CHORD[:4], -4, 6.5), (CHORD, -2, 8)):
+            d = loudest(Take(s, on(0.1, *c), 2)) - one
+            assert lo < d < hi, f"{len(c)} notes are {d:+.1f} LU from one"
+
+
+@check("a note is as loud beside faint tails as alone")
+def _():
+    tails = on(0.1, *CHORD[:5]) + off(0.15, *CHORD[:5])
+    alone, after = (Take(STRUCK, e + on(4, 72), 4.6).rms(4, 4.4) for e in ([], tails))
+    assert abs(alone - after) < 1, f"{after - alone:+.1f} dB"
+
+
 @check("a render that fails is an error, not silence")
 def _():
     was = analyse.RENDER

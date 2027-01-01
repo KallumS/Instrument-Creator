@@ -715,6 +715,21 @@ CPU for real chords is in PARTS-AND-MATERIALS. Not heard in REAPER yet.
 pull requests of their own. On `ableton` it needed two things more: Play C4's
 mark in `ableton/actions.js`, and room for eight voices (`memory`).
 
+## 29. Quieter chords, and locks for Surprise Me (1 January 2027)
+
+(§28 is on the `plugin` branch.) At the user's wish, from §27's open items:
+
+- **Chords turned down** (ADR 0027). Eight notes are a median 3.6 LU louder
+  than one, from 8.8, over the 216 combinations. (§27's 14.8 compared them with
+  another set of single notes; before and after here are measured alike.)
+- **Lock** in each part's picker (ADR 0028).
+- The 51 `.blend1` backups are deleted, each after checking its `.blend` is
+  there; git ignores new ones. They are in the history before this.
+- GitHub's check runs `play_check.py` too.
+
+Single notes are sample-identical to 1.4 on eight instruments. `check.py`: 0
+failures. Measured and screenshotted in ysfx; not heard or seen in REAPER.
+
 ## Where things stand
 
 Sound (unchanged since session 1):
@@ -753,16 +768,12 @@ and Kalibre (its 1.1.9).
 Open items:
 
 - **1.4 has not been played by hand** in REAPER, a plugin host, Live or
-  Kalibre: chords, and how much louder they are than one note (§27). Turning
-  chords down was offered and is undecided.
+  Kalibre: chords, and whether §29's level for them feels right.
+- **§29 is not published**: ReaPack is at 1.4, and `plugin`, `ableton` and
+  Kalibre don't have it yet.
 - On a Mac, `hig_check.py` fails two text-position checks, on the code before
   1.4 too; on GitHub's Linux it passes.
-- GitHub's check (`.github/workflows/check.yml`) runs `hig_check.py` only:
-  adding `play_check.py` was offered.
-- `blender/` holds 51 `.blend1` backups (7.7 MB); every original is there.
-  Deleting them was offered.
-- The review's feature ideas are not begun. The one recommended: locking
-  parts so Surprise Me leaves them alone.
+- The review's other feature ideas are not begun.
 - **Session 5's window in REAPER** (§24): the user's screenshots (macOS,
   Retina, 24 October; pull request 7 merged) show Bamboo Saxophone, its
   Modulation picker open from a click, and Ice Violin, all as in ysfx, at

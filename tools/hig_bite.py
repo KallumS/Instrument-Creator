@@ -73,6 +73,10 @@ cases = [
  ("W: the option in use without its bar", "on ? ( col(T_MAIN); gfx_rect(floor(cx", "0 ? ( col(T_MAIN); gfx_rect(floor(cx"),
  ("W: Return on a label does not open the picker", "activated(10 + c) ? pop_open(c, 1);", "0;"),
  ("W: Made of not reachable by keyboard", "(ui_block && hvc && pclick) || activated(80) ? mat_menu", "(ui_block && hvc && pclick) ? mat_menu"),
+ # locks (1 January 2027, ADR 0028)
+ ("L: Surprise Me ignores the locks", "loop(12, !locked(c) ? (", "loop(12, 1 ? ("),
+ ("L: a lock lets the material go", "c == 3 ? 4 : c == 5 ? 16 + 64 + 128 : 2^c", "2^c"),
+ ("L: locks not saved", "file_var(0, part_lock);", "file_var(0, dummy3);"),
  ("W: Esc leaves the focus nowhere after the picker", "( focus_id = focus_id > 0 ? 10 + pop_c : 0; pop_c = -1; )", "( focus_id = 0; pop_c = -1; )"),
 ]
 only = sys.argv[1:]
