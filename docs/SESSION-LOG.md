@@ -724,8 +724,8 @@ Sound (unchanged since session 1):
 - In tune: plucked, struck and reed notes within a few cents; lips, jets and
   bows mostly within 10 c (exceptions in PARTS-AND-MATERIALS.md §4.6).
 - Level-matched within 0.2 dB across parts, except three capped combinations.
-- Worst CPU: a bowed-plate chord at 14 % of a core at 48 kHz; 27.5 % for a
-  three-note chord at 96 kHz.
+- Worst CPU (Apple M1, eight real voices): a bowed membrane, 62 % of a core at
+  48 kHz and 123 % at 96 kHz. Figures from before 1.4 had one voice sounding.
 
 Window (session 2, since replaced): 3D pictures of every part in every material, with a rust
 layer for Age and the drawings as a fallback (§18); one diagram of tiles,
@@ -747,8 +747,22 @@ of its HIG Foundations (§22, ADR 0023): controls at the top, keyboard use,
 Plugins (24 October): VST3 and CLAP for the Mac, wrapping the .jsfx (§25,
 ADR 0025); built and validated on GitHub's Macs, not yet played in a DAW.
 
+Version 1.4 (§27) is on ReaPack and merged into `main`, `plugin`, `ableton`
+and Kalibre (its 1.1.9).
+
 Open items:
 
+- **1.4 has not been played by hand** in REAPER, a plugin host, Live or
+  Kalibre: chords, and how much louder they are than one note (§27). Turning
+  chords down was offered and is undecided.
+- On a Mac, `hig_check.py` fails two text-position checks, on the code before
+  1.4 too; on GitHub's Linux it passes.
+- GitHub's check (`.github/workflows/check.yml`) runs `hig_check.py` only:
+  adding `play_check.py` was offered.
+- `blender/` holds 51 `.blend1` backups (7.7 MB); every original is there.
+  Deleting them was offered.
+- The review's feature ideas are not begun. The one recommended: locking
+  parts so Surprise Me leaves them alone.
 - **Session 5's window in REAPER** (§24): the user's screenshots (macOS,
   Retina, 24 October; pull request 7 merged) show Bamboo Saxophone, its
   Modulation picker open from a click, and Ice Violin, all as in ysfx, at
@@ -775,9 +789,20 @@ Open items:
 - A reed cannot play a true cone (ADR 0017).
 - A single push into lips sags in pitch as it fades.
 - Vestigial code listed in PARTS-AND-MATERIALS.md §14.
-- Plugin formats (VST3, CLAP, AU): set aside by the user (§20).
+- Plugins: VST3 and CLAP are made (§25) but not on a GitHub release, and are
+  signed ad hoc only. No AU.
 
 ## Handover to the next session
+
+State on 1 January 2027: everything is pushed and no work is waiting. Pull
+requests 13 to 18 are merged. `main` is the REAPER version at 1.4, pinned in
+`index.xml`. `plugin` last built on GitHub on 31 December (run 52560343383,
+every check passed; its download is kept until 31 March 2027). `ableton` has
+1.4's fix but not `main`'s twenty themes. The merged `fix-polyphony-*` and
+`plugin-build-macos-26` branches can be deleted.
+
+A GitHub run that fails with "not acquired by Runner" never started, for want
+of a Mac: run it again. Building the Ableton device needs `node` on the PATH.
 
 Session 5 (24 October 2026) worked on `ccr-5a94d958-g3a3t7`: the line
 drawing, labels and picker (§24), committed and pushed, no pull request.
@@ -814,7 +839,7 @@ Candidate next steps, roughly in order of value:
    CLAUDE.md), in the picker too, then run `tools/hig_check.py`.
 3. The sound open items above, then the vestigial code (render, run
    `check.py`, commit).
-4. Plugin formats, if the user brings them back (§20).
+4. A GitHub release of the plugins, if the user wants one (§25).
 5. Anything new. Before changing a design rule, read its ADR; after any
    sound change, re-run `trims.py` / `apply_trims.py` and `check.py`; after a
    window change, screenshot it at 940×720, 800×480 and with `SHOT_SCALE=2`,
