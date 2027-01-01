@@ -43,6 +43,10 @@
         <changelog><![CDATA[Chords: Poly plays up to eight notes at once. It only ever played one before. Chords are louder than single notes, so projects that play them may need turning down. Changing Play Mode no longer leaves notes stuck, Play C4 no longer cuts off a C4 you're holding, and an aged instrument in Mono keeps each note's own tuning when you go back to a note still held.]]></changelog>
         <source main="main">https://raw.githubusercontent.com/KallumS/Instrument-Creator/29a59461b072877b4e02c813f8d2d04185f82bcb/Instrument-Creator.jsfx</source>
       </version>
+      <version name="1.5" author="kallums" time="2027-01-01T15:51:13Z">
+        <changelog><![CDATA[Chords are quieter: four notes are about as loud as one, and eight only a little louder. Single notes are as they were. Projects you turned down for 1.4's chords may need turning up again. Lock a part, and Surprise Me leaves it, and what it's made of, alone: click the part, then Lock. Options → Unlock Every Part lets them all go.]]></changelog>
+        <source main="main">https://raw.githubusercontent.com/KallumS/Instrument-Creator/f7c53b3420c2362cb932655574a0f27b378b6d80/Instrument-Creator.jsfx</source>
+      </version>
       <metadata>
         <description><![CDATA[{\pard Instrument Creator\par
 Build instruments that don't exist, from parts, and play them from a MIDI keyboard: a glass trumpet, a violin made of ice, a marimba of marble bars.\par

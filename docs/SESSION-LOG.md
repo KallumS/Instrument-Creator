@@ -769,8 +769,8 @@ Open items:
 
 - **1.4 has not been played by hand** in REAPER, a plugin host, Live or
   Kalibre: chords, and whether §29's level for them feels right.
-- **§29 is not published**: ReaPack is at 1.4, and `plugin`, `ableton` and
-  Kalibre don't have it yet.
+- **§29 is version 1.5** on ReaPack (1 January 2027). `plugin`, `ableton` and
+  Kalibre get it in pull requests of their own.
 - On a Mac, `hig_check.py` fails two text-position checks, on the code before
   1.4 too; on GitHub's Linux it passes.
 - The review's other feature ideas are not begun.
@@ -806,7 +806,7 @@ Open items:
 ## Handover to the next session
 
 State on 1 January 2027: everything is pushed and no work is waiting. Pull
-requests 13 to 18 are merged. `main` is the REAPER version at 1.4, pinned in
+requests 13 to 18 are merged. `main` is the REAPER version at 1.5, pinned in
 `index.xml`. `plugin` last built on GitHub on 31 December (run 52560343383,
 every check passed; its download is kept until 31 March 2027). `ableton` has
 1.4's fix but not `main`'s twenty themes. The merged `fix-polyphony-*` and
