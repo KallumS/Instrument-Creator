@@ -833,3 +833,12 @@ The shared kit (`ableton/kit/`) was brought level with Midi Variator's, where th
 
 - This device only reads from the Live set, so nothing it does changes; the bundle is rebuilt because it carries the file.
 - Not opened in Live: tested in Node on a stand-in for Max and Live.
+
+## 2027-01-01 - 1.5's quieter chords and locks
+
+From `main` (its §29, ADRs 0027 and 0028), without its themes, so Unlock Every Part is the sixth thing in Options here.
+
+- Chords are turned down by the notes sounding; one note is as it was. gen~ matches the runtime sample for sample.
+- **Lock** in a part's choices keeps it from Surprise Me, and is saved with the Live set.
+- Two new tests, 18 in all. The 51 spare `.blend1` files are gone here too; every `.blend` is still there.
+- Not opened in Live.
