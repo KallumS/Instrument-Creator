@@ -721,6 +721,7 @@ GitHub no longer offers `macos-14`, so every run was cancelled within seconds
 (seen from 1 November). The workflow asks for `macos-26`, which Kalibre's
 builds use. The plugins still run on macOS 11 and later: that is
 `CMAKE_OSX_DEPLOYMENT_TARGET`, not the Mac they are built on.
+
 ## 29. Quieter chords, and locks for Surprise Me (1 January 2027)
 
 (§28 is on the `plugin` branch.) At the user's wish, from §27's open items:
