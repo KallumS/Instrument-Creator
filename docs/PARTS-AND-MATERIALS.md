@@ -44,7 +44,7 @@ per voice (8):
                                    rattle / crackle / hiss ───┤ (feed-forward)
                                                               ├─> per-voice comb (Bore | Pipe) ─> res
                                                               └─> dir
-summed over voices, stereo (constant-power pan by note):
+summed over voices, stereo (constant-power pan by note), × chord gain (§12):
   mix = rs∈{Bore,Pipe} ? lerp(dir, res, amount) : dir
   coupler (2 biquads) ─> [shared body modes, wet = amount × 3 × body] ─> radiator (≤ 3 biquads
   + saturation | diffusion | head modes) ─> × output × tremolo × master trim × age gain
@@ -832,6 +832,8 @@ violin lost 7 dB and the piano 8 dB; blown instruments gain level with age
   three passes to < 0.2 dB, except capped cells (±20 dB): steady reed on tine
   −20 (wants −21), single-push mallet on bar and plate +20, single-push bow on
   air column +14.8 (the last is weak by physics).
+- Chords (ADR 0027): the voices' sum × `chord_g` → `N^−0.35`, `N = (Σp)²/Σp²`,
+  `p = V_LVLF²`; 3 ms down, 200 ms up. One note: exactly 1.
 - Limiter: `env = max(|y|, env·exp(−1/(0.15 fs)))`, gain `min(1, 0.7/env)`
   (instant attack); then soft ceiling above 0.9: `0.9 + 0.1·tanh(10(|y| −
   0.9))`, so |y| < 1.
@@ -848,7 +850,7 @@ violin lost 7 dB and the piano 8 dB; blown instruments gain level with age
 | Pitch, lips / jet / bowed string | §4.6 |
 | Loudness spread across parts | < 0.2 dB (except capped) |
 | CPU, 8-note chords, one core of an Apple M1 (earlier figures had one voice sounding, SESSION-LOG §27) | at 48 / 96 kHz: reed 9 / 18 %, bowed string 10 / 19 %, struck plate 21 / 42 %, bowed bar 43 / 87 %, bowed membrane 62 / 123 % |
-| Playing (`play_check.py`): chords, voice stealing, repeats, pedal, Poly ↔ Mono, Play C4, aged legato, part changes mid-chord | 27 checks pass |
+| Playing (`play_check.py`): chords, voice stealing, repeats, pedal, Poly ↔ Mono, Play C4, aged legato, part changes mid-chord, a chord's loudness | 32 checks pass |
 | Playing behaviour | Mono slide C4→E4 ≈ 150 ms; bend and Levers reach D4 (293.2 Hz); sustain pedal holds; Electronics vibrato at 5.5 Hz |
 | GUI | screenshots of every option and material, and of Age (`tools/shot.py`); rendered in REAPER on macOS (Retina) as in ysfx; layout checked at 800×480, 800×560, 966×565, 940×720, 1200×860; the control strip's drag, jump, Shift-drag, wheel, double-click reset and Poly/Mono switch checked with `tools/click.cpp` (values and automation flags) |
 

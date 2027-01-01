@@ -23,6 +23,9 @@ jobs:
       - name: The test host (the engine REAPER uses)
         run: |
           tools/build_host.sh
+      - name: Playing (chords, the pedal, Mono, Play C4)
+        run: |
+          python3 tools/play_check.py
       - name: The window
         run: |
           python3 tools/hig_check.py

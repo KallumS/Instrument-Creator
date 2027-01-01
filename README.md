@@ -120,6 +120,11 @@ looking at.
   leaves an undo point first: REAPER's **Edit → Undo** puts back the
   instrument you had. **Play C4** plays a note so you can hear a change
   without touching your keyboard.
+- **Lock** keeps a part when you press Surprise Me. Click the part, then
+  **Lock**: the part and what it's made of stay, and its label shows a small
+  padlock. Click **Locked** to let it go, or choose **Options → Unlock Every
+  Part**. The bell, body and coupler share one material, so locking any of them
+  keeps it. Presets still replace every part, locked or not.
 - **Options** sets the **Interface Size** (100%, 125%, 150% or 200%: every
   word, control and line grows together) and **Reduce Motion** (the
   instrument stays still while you play; the little waveform screen still
