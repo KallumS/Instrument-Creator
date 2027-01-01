@@ -1230,6 +1230,10 @@ lvl_decay = exp(-1/(0.05*srate));
 CRK_RATE = 900/srate;
 vis_dec = exp(-1/(0.3*srate)); vis_lvl = 0;
 lim_att = 1 - exp(-1/(0.0005*srate)); lim_rel = exp(-1/(0.15*srate)); lim_env = 0;
+// Chords are turned down (ADR 0027): by the number of notes sounding, each
+// counted by its share of the sound, so one note is never touched
+CHORD_POW = 0.35; chord_g = 1; chord_t = 1;
+chord_dn = 1 - exp(-1/(0.003*srate)); chord_up = 1 - exp(-1/(0.2*srate));
 expr = 1; cc11 = 1; cc2 = 1; breath_seen = 0; at_press = 0; mw = 0; bend = 0; mod_st = 0;
 sustain = 0; soft_ped = 0; last_pitch = 0; stack_n = 0; age_ctr = 0; t_now = 0; ctl_ctr = 0;
 lfo_ph = 0; trem = 1;
@@ -2006,13 +2010,18 @@ function set_part(c, val)
   slider_automate(2^c);
   gui_dirty = 1; last_cat = c; cur_preset = -1;
 );
-function randomise() local(c)
+// Parts locked in the picker (ADR 0028), a bit each: Surprise Me leaves them,
+// and the material they're made of, alone. The coupler, radiator and resonator
+// share one material, so a lock on any of them keeps it.
+function locked(c) ( (part_lock & (c == 3 ? 4 : c == 5 ? 16 + 64 + 128 : 2^c)) != 0; );
+function randomise() local(c, m)
 (
-  c = 0; loop(12, slider(c + 1) = floor(rand(cat_count(c))); c += 1;);
-  slider_automate(2^12 - 1);
+  c = 0; m = 0;
+  loop(12, !locked(c) ? ( slider(c + 1) = floor(rand(cat_count(c))); m |= 2^c; ); c += 1;);
+  m ? slider_automate(m);
   gui_dirty = 1; cur_preset = -1;
 );
-cur_preset = 0; last_cat = 2; aud_note = 60; wrap_ymax = 1000000; drag_k = -1; pop_c = -1; wf_optc = -1;
+cur_preset = 0; last_cat = 2; aud_note = 60; wrap_ymax = 1000000; drag_k = -1; pop_c = -1; wf_optc = -1; part_lock = 0; pop_lk = 0;
 
 @slider
 update_globals();
@@ -2063,9 +2072,16 @@ ctl_ctr <= 0 ? (
   lfo_ph += 16*dt*5.5; lfo_ph >= 1 ? lfo_ph -= 1;
   mod_st = md_type == 2 ? -0.4*mw : md_type == 3 ? 2*mw : md_type == 4 ? 0.3*mw*sin(2*$pi*lfo_ph) : 0;
   trem = md_type == 4 ? 1 - 0.3*mw*(0.5 + 0.5*sin(2*$pi*lfo_ph + 1.2)) : md_type == 2 ? 1 - 0.3*mw : 1;
-  vi = 0;
-  loop(VOICES_MAX, vv = VOICE_BASE + vi*VOICE_STRIDE; vv[V_ON] ? voice_control(vv); vi += 1;);
+  vi = 0; ch_a = 0; ch_b = 0;
+  loop(VOICES_MAX,
+    vv = VOICE_BASE + vi*VOICE_STRIDE;
+    vv[V_ON] ? ( voice_control(vv); ch_p = vv[V_LVLF]*vv[V_LVLF]; ch_a += ch_p; ch_b += ch_p*ch_p; );
+    vi += 1;
+  );
+  // notes sounding: 8 equal ones are 8, one beside seven faint tails is 1
+  chord_t = ch_b > 0 ? max(1, ch_a*ch_a/ch_b)^(-CHORD_POW) : 1;
 );
+chord_g += (chord_t - chord_g)*(chord_t < chord_g ? chord_dn : chord_up);
 
 sel = 0; ser = 0; srl = 0; srr = 0; nact = 0;
 vi = 0;
@@ -2079,6 +2095,8 @@ loop(VOICES_MAX,
   );
   vi += 1;
 );
+
+sel *= chord_g; ser *= chord_g; srl *= chord_g; srr *= chord_g;
 
 // coupler and resonator
 (rs == 0 || rs == 2) ? (
@@ -2143,11 +2161,14 @@ SCOPE_BUF[scope_w] = 0.5*(yl + yr); scope_w = (scope_w + 1) & (SCOPE_LEN - 1);
 // The window's own preferences, kept with the project (ADR 0023): the
 // interface size and Reduce Motion. Nothing the sound reads is here, and the
 // sliders are saved by REAPER as before. An older project has neither and
-// reads back as 100% with motion on.
+// reads back as 100% with motion on. Then the parts locked against Surprise
+// Me (ADR 0028): none in an older project.
 file_var(0, ui_zoom);
 file_var(0, calm);
+file_var(0, part_lock);
 (ui_zoom != 1.25 && ui_zoom != 1.5 && ui_zoom != 2) ? ui_zoom = 1;
 calm = calm > 0.5;
+part_lock = part_lock > 0 && part_lock < 4096 ? part_lock|0 : 0;
 
 @gfx 940 720
 
@@ -2444,7 +2465,7 @@ function lab_w(c, lv) local(tw, th, w, mc)
   lv < 3 ? ( gfx_setfont(4); gfx_measurestr(lv == 0 ? cat_title(c) : cat_short(c), tw, th); w = tw; );
   gfx_setfont(lv < 2 ? 2 : 1); gfx_measurestr(opt_name(c, slider(c + 1)|0), tw, th); w = max(w, tw);
   mc = mat_cat(c); mc >= 0 ? ( gfx_setfont(1); gfx_measurestr(mat_name(slider(mc + 1)|0), tw, th); w = max(w, tw); );
-  ceil(w + 24*gsc);
+  ceil(w + 24*gsc + (locked(c) ? 16*gsc : 0));
 );
 function row_w(row, lv) local(c, s, n)
 (
@@ -2474,6 +2495,15 @@ function lab_place(row, y, lv, lh) local(n, i, j, c, t, x, mr, q)
 );
 // open the picker for part c (kb: from the keyboard, so its focus goes in)
 function pop_open(c, kb) ( pop_c = c; pop_kb = kb; focus_id = kb ? 70 + (slider(c + 1)|0) : 0; wf_optc = -1; );
+// a small closed padlock, 9 x 11, its top left at (x, y)
+function padlock(x, y) local(t, b)
+(
+  x = floor(x); y = floor(y); t = max(1, floor(1.5*gsc)); b = floor(5*gsc);
+  col(T_LABEL);
+  gfx_rect(x + floor(1.5*gsc), y, t, b, 1); gfx_rect(x + floor(9*gsc) - floor(1.5*gsc) - t, y, t, b, 1);
+  gfx_rect(x + floor(1.5*gsc), y, floor(9*gsc) - 2*floor(1.5*gsc), t, 1);
+  rfill(x, y + b, floor(9*gsc), floor(6*gsc), gsc);
+);
 // one label: a coloured tab, the kind of part, the option and (for parts
 // made of one) the material. Click for the picker; scroll to step (over the
 // material: step the material). From the keyboard: Return or Space opens the
@@ -2490,6 +2520,7 @@ function label(c, lv) local(q, x, y, w, h, v, mc, m, f, hv, onm, tw, th, tx, ty,
   gfx_setfont(4); gfx_measurestr("A", tw, t4); gfx_setfont(lv < 2 ? 2 : 1); gfx_measurestr("A", tw, t2); gfx_setfont(1); gfx_measurestr("A", tw, t1);
   bh = (lv < 3 ? t4 + gsc : 0) + t2 + (mc >= 0 ? t1 : 0);
   tx = x + 12*gsc; ty = y + 9*gsc + 0.5*(h - 14*gsc - bh);
+  locked(c) ? padlock(x + w - 18*gsc, y + 11*gsc);
   lv < 3 ? ( gfx_setfont(4); col(T_LABEL); gfx_x = tx; gfx_y = ty; say(lv == 0 ? cat_title(c) : cat_short(c)); ty += t4 + gsc; );
   gfx_setfont(lv < 2 ? 2 : 1); col(T_MAIN); gfx_x = tx; gfx_y = ty; say(opt_name(c, v)); ty += t2;
   onm = 0;
@@ -2544,6 +2575,10 @@ function chooser() local(c, n, mc, v, cols, rows, cw, chh, g, ip, hh, pw, ph, px
   gfx_setfont(2); col(T_MAIN); gfx_measurestr(cat_name(c), tw, th);
   gfx_x = px + ip; gfx_y = py + ip + 0.5*(hh - th); say(cat_name(c));
   dw = bwidth("Done");
+  // Lock: Surprise Me leaves this part alone. The word changes, not just the colour
+  on = locked(c); tx1 = max(bwidth("Lock"), bwidth("Locked")); tx0 = px + pw - ip - dw - g - tx1;
+  pop_lk = pinbox(tx0, py + ip, tx1, hh) || focus_id == 82;
+  button(82, tx0, py + ip, tx1, hh, on ? "Locked" : "Lock", on) ? part_lock ~= 2^c;
   button(81, px + pw - ip - dw, py + ip, dw, hh, "Done", 0) ? ( pop_c = -1; focus_id = pop_kb && focus_id > 0 ? 10 + c : 0; );
   pop_hv = -1;
   i = 0;
@@ -2807,12 +2842,14 @@ bxx += wA + bgap;
 button(4, bxx, byy, wO, bh_, "Options", 0) ? (
   sprintf(#menu, "%sInterface Size 100%%|%sInterface Size 125%%|%sInterface Size 150%%|%sInterface Size 200%%||%sReduce Motion",
           ui_zoom == 1 ? "!" : "", ui_zoom == 1.25 ? "!" : "", ui_zoom == 1.5 ? "!" : "", ui_zoom == 2 ? "!" : "", calm ? "!" : "");
+  part_lock ? strcat(#menu, "||Unlock Every Part");
   // a size the window cannot hold says so, greyed, at the end (it takes no number)
   zoom_fit < ui_zoom - 0.005 ? ( sprintf(#zf, "||#Shown at %d%% Until the Window Is Larger", floor(100*zoom_fit + 0.5)); strcat(#menu, #zf); );
   gfx_x = bxx; gfx_y = byy + bh_;
   r = gfx_showmenu(#menu);
   r >= 1 && r <= 4 ? ui_zoom = (r == 1 ? 1 : r == 2 ? 1.25 : r == 3 ? 1.5 : 2);
   r == 5 ? calm = !calm;
+  part_lock && r == 6 ? part_lock = 0;
 );
 top_ = byy + bh_;
 
@@ -2962,6 +2999,8 @@ prev_on ? (
   yy = draw_wrapped(pc >= 100 ? ctl_desc(pc - 100) : opt_desc(pc, v), tx, py_ + 52*gsc, tw2, 17*gsc);
   // how to use it: with the mouse, or (when the keyboard is in use) the keys
   strcpy(#info,
+    pop_c >= 0 && pop_lk ? (locked(pop_c) ? "Locked: Surprise Me leaves this part, and what it’s made of, alone." :
+                                            "Lock this part, and Surprise Me leaves it, and what it’s made of, alone.") :
     pop_c >= 0 ? (focus_id > 0 ? "The arrow keys move between them; Return uses one; Esc closes." :
                                  "Click one to use it, then play to hear it. Click Done when you’re finished.") :
     focus_id > 0 ? (pc >= 100 ? (pc == 106 ? "Return or the arrow keys switch it." : "The arrow keys change it (hold Shift for small steps); Delete resets it.") :

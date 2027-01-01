@@ -53,7 +53,7 @@ def run(steps, w=940, h=720, scale=1, jsfx=JSFX):
         elif p[0] == "undo":
             out["undo"].append([float(x) for x in p[1:]])
         elif p[0] == "restored":
-            out["restored"] = (float(p[2]), float(p[4]))
+            out["restored"] = (float(p[2]), float(p[4]), float(p[6]))
         elif p[0] == "scale":
             out["texts"].append(out["text"]); out["text"] = []
     return out
@@ -96,6 +96,9 @@ states = {
     "keyboard focus on a control and a label": (["frame", "key=tab"] * 1 + ["key=tab"] * 4 + ["audit"] + ["key=tab"] * 9 + ["audit"], 940, 720, 1, JSFX),
     "Age 100%, playing": (["slider=23,100", "note", "set=aud_req,1", "frame=2", "audit"], 940, 720, 1, JSFX),
     "Surprise Me, twenty times": (["frame"] + sum([["mouse=%d,%d,1" % (650, 26), "mouse=%d,%d" % (650, 26), "audit"] for _ in range(20)], []), 940, 720, 1, JSFX),
+    "every part locked, its picker open": (["set=part_lock,4095", "frame=2", "audit"] + pickers(["set=part_lock,4095"]), 940, 720, 1, JSFX),
+    "every part locked, 800 x 480": (["set=part_lock,4095", "frame=2", "audit"] + VIOLIN + ["frame=2", "audit"], 800, 480, 1, JSFX),
+    "every part locked, 200%": (["set=ui_zoom,2", "set=part_lock,4095", "frame=2", "audit"] + VIOLIN + ["frame=2", "audit"], 1880, 1440, 1, JSFX),
     "every preset": (["frame"] + sum([["menu=%d" % (k + 1), "mouse=550,26,1", "mouse=550,26", "audit"] for k in range(19)], []), 940, 720, 1, JSFX),
     "800 x 480": (["frame=2", "audit", "set=more_ctl,1", "frame", "audit"], 800, 480, 1, JSFX),
     "every control at its widest value": (["slider=13,100", "slider=14,400", "slider=15,100", "slider=16,400", "slider=17,50",
@@ -185,7 +188,7 @@ for name, w, h, sc, z, more in [("940 x 720", 940, 720, 1, 1, 0), ("940 x 720, M
         out = run(["set=ui_zoom,%g" % z, "set=more_ctl,%d" % more, "frame", "set=pop_c,%d" % c, "frame=2", "focus", "audit"], w, h, sc)
         ids_ = sorted(f[0] for f in out["focus"])
         n_ = {2: 6, 6: 4, 11: 5}[c]
-        check(ids_ == sorted(list(range(70, 70 + n_)) + [81] + ([80] if c in (2, 6) else [])),
+        check(ids_ == sorted(list(range(70, 70 + n_)) + [81, 82] + ([80] if c in (2, 6) else [])),
               "the picker of part %d holds only its own controls, %s" % (c, name), str(ids_))
         layout_checks("the picker of part %d, %s" % (c, name), out, w, h, sc * z)
 
@@ -273,9 +276,9 @@ check(out["var"]["focus_id"] == 75, "up and down move a row in the picker, and s
 out = run(["frame", "menu=6"] + tabs_to(12) + ["key=ret", "frame", "set=focus_id,80", "key=ret", "sliders"])
 check(out["sliders"][3] == 5 and any("Glass" in m and "!Bamboo" in m for m in out["menu"]),
       "the picker's Made of opens the 31 materials, the one in use ticked; choosing Glass sets it", str(out["menu"][:1]))
-r = subprocess.run([HOST, JSFX, "940", "720", "frame"] + tabs_to(12) + ["key=ret", "frame"] + ["key=tab", "vars=focus_id"] * 9, capture_output=True, text=True)
+r = subprocess.run([HOST, JSFX, "940", "720", "frame"] + tabs_to(12) + ["key=ret", "frame"] + ["key=tab", "vars=focus_id"] * 10, capture_output=True, text=True)
 inpk = [float(l.split()[2]) for l in r.stdout.splitlines() if l.startswith("var focus_id")]
-check(inpk == [80, 81, 70, 71, 72, 73, 74, 75, 80], "Tab stays inside the open picker: Done, the options, Made of, round again", str(inpk))
+check(inpk == [80, 82, 81, 70, 71, 72, 73, 74, 75, 80], "Tab stays inside the open picker: Lock, Done, the options, Made of, round again", str(inpk))
 out = run(["frame"] + tabs_to(12) + ["key=ret", "frame", "key=esc", "vars=pop_c,focus_id", "key=esc", "vars=focus_id"])
 check(out["var"]["pop_c"] == -1 and out["var"]["focus_id"] == 0, "Esc closes the picker, then lets go of the focus", str(out["var"]))
 out = run(["frame"] + tabs_to(12) + ["key=ret", "frame", "key=esc", "vars=pop_c,focus_id"])
@@ -314,9 +317,9 @@ out = run(["frame"] + tabs_to(3) + ["key=ret", "frame", "vars=aud_on"])
 check(out["var"]["aud_on"] == 1, "Return on Play C4 plays it")
 out = run(["frame", "menu=4"] + tabs_to(4) + ["key=ret", "frame", "menu=5", "key=ret", "vars=ui_zoom,calm", "roundtrip"])
 check(out["var"]["ui_zoom"] == 2 and out["var"]["calm"] == 1, "Options: Interface Size 200% and Reduce Motion, from the keyboard")
-check(out["restored"] == (2.0, 1.0), "the interface size and Reduce Motion are saved with the project", str(out["restored"]))
+check(out["restored"] == (2.0, 1.0, 0.0), "the interface size and Reduce Motion are saved with the project", str(out["restored"]))
 out = run(["frame", "roundtrip"])
-check(out["restored"] == (1.0, 0.0), "a fresh instance is 100% with motion on", str(out["restored"]))
+check(out["restored"] == (1.0, 0.0, 0.0), "a fresh instance is 100% with motion on and no part locked", str(out["restored"]))
 
 # the ring: near-white, round the focused control, nowhere when nothing is focused
 png1, png2 = os.path.join(tmp, "f1.bgra"), os.path.join(tmp, "f2.bgra")
@@ -496,6 +499,34 @@ out = run(["frame", "mouse=650,26,1", "mouse=650,26", "frame"])
 u = out["undo"]
 check(len(u) == 2 and u[0][:12] == [0, 0, 5, 12, 0, 12, 2, 0, 1, 2, 0, 0] and u[1][:12] != u[0][:12],
       "Surprise Me adds an undo point before the change and another after", str(u))
+# a locked part stays as it is under Surprise Me, with its material (ADR 0028)
+SURPRISE = ["mouse=650,26,1", "mouse=650,26", "frame", "sliders"]
+def surprises(lock, n=12):
+    """which of the twelve choices n presses changed, with these parts locked"""
+    r = subprocess.run([HOST, JSFX, "940", "720", "frame", "set=part_lock,%d" % lock, "sliders"] + SURPRISE * n, capture_output=True, text=True)
+    rows = [[float(x) for x in l.split()[1:13]] for l in r.stdout.splitlines() if l.startswith("sliders")]
+    return {c for c in range(12) if any(row[c] != rows[0][c] for row in rows[1:])} if len(rows) == n + 1 else None
+every = set(range(12))
+for lock, kept, what in ((0, set(), "nothing locked: every part changes"), (1 << 2, {2, 3}, "the element locked: it and its material stay"),
+                         (1 << 4, {4, 5}, "the resonator locked: it and its material stay"),
+                         (1 << 6, {6, 5}, "the coupler locked: it and the material it shares stay"),
+                         ((1 << 0) | (1 << 8), {0, 8}, "the energy source and the frequency control locked: they stay"),
+                         (4095, every, "everything locked: nothing changes")):
+    got = surprises(lock)
+    check(got == every - kept, "Surprise Me with " + what, "changed: " + str(got))
+out = run(["frame"] + tabs_to(12) + ["key=ret", "frame", "set=focus_id,82", "key=ret", "frame", "vars=part_lock,pop_c", "roundtrip", "key=space", "frame", "vars=part_lock"])
+check(out["restored"] == (1.0, 0.0, 4.0) and out["var"]["pop_c"] == 2 and out["var"]["part_lock"] == 0,
+      "Lock in the picker locks its part, is saved with the project, and lets go again", str(out["restored"]) + str(out["var"]))
+lk = [f for f in run(["frame", "set=pop_c,6", "frame=2", "focus"])["focus"] if f[0] == 82][0]
+at_ = "%d,%d" % (lk[1] + lk[3] / 2, lk[2] + lk[4] / 2)
+out = run(["frame", "set=pop_c,6", "frame=2", "mouse=%s,1" % at_, "mouse=%s" % at_, "frame", "vars=part_lock,pop_c"])
+check(out["var"] == {"part_lock": 64, "pop_c": 6}, "a click on Lock locks the part and leaves the picker open", str(out["var"]))
+out = run(["frame", "set=part_lock,68", "frame", "menu=6"] + tabs_to(4) + ["key=ret", "frame", "vars=part_lock"])
+out2 = run(["frame", "menu=0"] + tabs_to(4) + ["key=ret", "frame"])
+check(out["var"]["part_lock"] == 0 and any("Unlock Every Part" in m for m in out["menu"]) and not any("Unlock" in m for m in out2["menu"]),
+      "Options: Unlock Every Part, only while one is locked", str(out["var"]))
+out = run(["frame", "set=part_lock,20", "menu=3"] + tabs_to(1) + ["key=ret", "frame", "frame", "sliders", "vars=part_lock"])
+check(out["sliders"][:12] == [4, 5, 2, 8, 2, 8, 0, 1, 4, 2, 0, 1] and out["var"]["part_lock"] == 20, "a preset still replaces every part, and the locks stay", str(out["sliders"]))
 out = run(["frame"] + tabs_to(10) + ["key=right", "frame", "mouse=60,70,1", "mouse=80,70,1", "mouse=80,70", "frame"])
 check(not out["undo"], "a single part or control changed adds no extra undo point (REAPER's own covers it)", str(len(out["undo"])))
 

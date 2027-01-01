@@ -25,7 +25,10 @@ the add-on): the device runs on Max 9's JavaScript engine (`[v8ui]`).
 | **Show Window** | Opens Instrument Creator's own window: the parts, the materials, presets, Surprise Me and Play C4. Click and drag work as they do in REAPER. |
 | The device | Play it from the track's MIDI. Notes reach gen~ through a buffer~ the window writes, read by the JSFX's own midirecv loop; Play C4 is answered by the device in the same way. |
 
-The instrument - every part, material and control - is saved with the Live set.
+**Lock** in a part's choices keeps it, and what it's made of, when you press
+Surprise Me. Options → Unlock Every Part lets them all go.
+
+The instrument - every part, material, control and lock - is saved with the Live set.
 
 ## How it is built
 
